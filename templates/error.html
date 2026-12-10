@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ status }} · {{ title }}</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="flex min-h-screen items-center justify-center bg-slate-100 px-4">
+  <div class="w-full max-w-md text-center">
+    <p class="text-6xl font-black text-slate-300">{{ status }}</p>
+    <h1 class="mt-3 text-2xl font-bold text-slate-900">{{ title }}</h1>
+    <p class="mt-2 text-sm text-slate-500">{{ message }}</p>
+    <div class="mt-8 flex justify-center gap-3">
+      <a href="{{ back }}" class="btn btn-dark">Volver al inicio</a>
+      <a href="/cocina" class="btn btn-secondary">Ir a cocina</a>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,148 @@
+{% extends "layout.html" %}
+{% block title %}{% if is_edit %}Editar producto{% else %}Nuevo producto{% endif %}{% endblock %}
+{% block page_title %}{% if is_edit %}{{ name }}{% else %}Nuevo producto{% endif %}{% endblock %}
+{% block page_subtitle %}{% if is_edit %}Edita datos, precio y existencias{% else %}Define el producto, su tipo y su stock inicial{% endif %}{% endblock %}
+
+{% block actions %}
+<a href="/inventario" class="btn btn-secondary btn-sm">
+  <svg class="h-4 w-4"><use href="#i-arrow-left"/></svg> Inventario
+</a>
+{% if is_edit && has_recipe %}
+<a href="/inventario/productos/{{ product_id }}/receta" class="btn btn-dark btn-sm">Receta</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
+  <form method="post" action="{% if is_edit %}/inventario/productos/{{ product_id }}{% else %}/inventario/productos{% endif %}" class="card card-pad space-y-4">
+    <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+
+    <div class="grid gap-3 sm:grid-cols-2">
+      <div class="sm:col-span-2">
+        <label class="label" for="name">Nombre *</label>
+        <input class="input" id="name" name="name" value="{{ name }}" required maxlength="120">
+      </div>
+      <div>
+        <label class="label" for="sku">SKU / código</label>
+        <input class="input" id="sku" name="sku" value="{{ sku }}" maxlength="60" placeholder="Opcional">
+      </div>
+      <div>
+        <label class="label" for="category_id">Categoría</label>
+        <select class="select" id="category_id" name="category_id">
+          <option value="">Sin categoría</option>
+          {% for c in categories %}
+          <option value="{{ c.id }}" {% if c.id == category_id %}selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="label" for="product_type">Tipo *</label>
+        <select class="select" id="product_type" name="product_type">
+          <option value="simple" {% if product_type == "simple" %}selected{% endif %}>Simple (bebida, postre, producto directo)</option>
+          <option value="prepared" {% if product_type == "prepared" %}selected{% endif %}>Preparado (usa receta)</option>
+          <option value="ingredient" {% if product_type == "ingredient" %}selected{% endif %}>Ingrediente (insumo)</option>
+        </select>
+        <p class="mt-1 text-xs text-slate-500">Los preparados descuentan ingredientes según su receta.</p>
+      </div>
+      <div>
+        <label class="label" for="unit">Unidad</label>
+        <input class="input" id="unit" name="unit" value="{{ unit }}" maxlength="20" placeholder="unidad, kg, l…">
+      </div>
+      <div>
+        <label class="label" for="price">Precio de venta ({{ currency }})</label>
+        <input class="input" id="price" name="price" value="{{ price }}" inputmode="decimal">
+      </div>
+      <div>
+        <label class="label" for="description">Descripción</label>
+        <input class="input" id="description" name="description" value="{{ description }}" maxlength="250">
+      </div>
+    </div>
+
+    <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+      <h3 class="text-sm font-semibold text-slate-800">Existencias</h3>
+      <div class="mt-3 grid gap-3 sm:grid-cols-3">
+        <div>
+          <label class="label" for="quantity">Stock actual{% if is_edit %} (usa Ajuste para cambiarlo){% endif %}</label>
+          <input class="input" id="quantity" name="quantity" value="{{ quantity }}" inputmode="decimal" {% if is_edit %}readonly{% endif %}>
+        </div>
+        <div>
+          <label class="label" for="min_quantity">Stock mínimo</label>
+          <input class="input" id="min_quantity" name="min_quantity" value="{{ min_quantity }}" inputmode="decimal">
+        </div>
+        <div>
+          <label class="label" for="unit_cost">Costo unitario</label>
+          <input class="input" id="unit_cost" name="unit_cost" value="{{ unit_cost }}" inputmode="decimal">
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap gap-5 text-sm text-slate-700">
+      <label class="flex items-center gap-2"><input type="checkbox" class="checkbox" name="is_sellable" {% if is_sellable %}checked{% endif %}> Se vende en comandas</label>
+      <label class="flex items-center gap-2"><input type="checkbox" class="checkbox" name="track_stock" {% if track_stock %}checked{% endif %}> Controlar stock</label>
+      <label class="flex items-center gap-2"><input type="checkbox" class="checkbox" name="active" {% if active %}checked{% endif %}> Activo</label>
+    </div>
+
+    <button type="submit" class="btn btn-primary">{% if is_edit %}Guardar cambios{% else %}Crear producto{% endif %}</button>
+  </form>
+
+  <div class="space-y-5">
+    {% if is_edit %}
+    <section class="card card-pad">
+      <h2 class="card-title">Ajuste rápido de inventario</h2>
+      <p class="card-sub mt-1">Registra entradas o mermas con su motivo.</p>
+      <form method="post" action="/inventario/productos/{{ product_id }}/stock" class="mt-4 space-y-3">
+        <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+        <div class="flex gap-2">
+          <input class="input" name="quantity" placeholder="Cantidad" inputmode="decimal" required>
+          <select class="select !w-36" name="direction">
+            <option value="in">Entrada +</option>
+            <option value="out">Salida −</option>
+          </select>
+        </div>
+        <input class="input" name="reason" placeholder="Motivo (merma, conteo, devolución…)" maxlength="120">
+        <button type="submit" class="btn btn-dark w-full">Aplicar ajuste</button>
+      </form>
+    </section>
+    {% endif %}
+
+    {% if is_edit && product_type == "prepared" %}
+    <section class="card card-pad">
+      <h2 class="card-title">Receta</h2>
+      {% if has_recipe %}
+      <p class="card-sub mt-1">Este producto ya descuenta ingredientes al venderse.</p>
+      <a href="/inventario/productos/{{ product_id }}/receta" class="btn btn-secondary mt-4 w-full">Editar receta</a>
+      {% else %}
+      <p class="card-sub mt-1">Aún no tiene receta: no descontará inventario al venderse.</p>
+      <a href="/inventario/productos/{{ product_id }}/receta" class="btn btn-primary mt-4 w-full">Configurar receta</a>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if is_edit %}
+    <section class="card">
+      <div class="border-b border-slate-100 px-5 py-4">
+        <h2 class="card-title">Últimos movimientos</h2>
+      </div>
+      {% if recent_movements.is_empty() %}
+      <p class="px-5 py-8 text-center text-sm text-slate-500">Sin movimientos registrados.</p>
+      {% else %}
+      <ul class="divide-y divide-slate-100">
+        {% for m in recent_movements %}
+        <li class="px-5 py-3 text-sm">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-medium text-slate-800">{{ m.kind }}</span>
+            <span class="font-semibold text-slate-900">{{ m.quantity }}</span>
+          </div>
+          <p class="text-xs text-slate-500">{{ m.time }} · {{ m.user }}{% if !m.note.is_empty() %} · {{ m.note }}{% endif %}</p>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <div class="border-t border-slate-100 p-3">
+        <a href="/inventario/movimientos?producto={{ product_id }}" class="btn btn-ghost btn-sm w-full">Ver todos</a>
+      </div>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

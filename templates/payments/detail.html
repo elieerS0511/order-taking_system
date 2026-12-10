@@ -1,0 +1,43 @@
+{% extends "layout.html" %}
+{% block title %}Pago #{{ payment.id }}{% endblock %}
+{% block page_title %}Detalle del pago{% endblock %}
+{% block page_subtitle %}{{ payment.time }} · Comanda #{{ payment.order_number }}{% endblock %}
+
+{% block actions %}
+<a href="/pagos" class="btn btn-secondary btn-sm">
+  <svg class="h-4 w-4"><use href="#i-arrow-left"/></svg> Pagos
+</a>
+<a href="/comandas/{{ payment.order_id }}/precuenta" class="btn btn-dark btn-sm">
+  <svg class="h-4 w-4"><use href="#i-print"/></svg> Comprobante
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl">
+  <section class="card card-pad">
+    <div class="flex items-start justify-between gap-4">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Monto cobrado</p>
+        <p class="text-4xl font-black text-slate-900">{{ currency }}{{ payment.amount }}</p>
+      </div>
+      {% if payment.status == "paid" %}<span class="badge badge-paid">Pagado</span>{% else %}<span class="badge badge-pending">{{ payment.status }}</span>{% endif %}
+    </div>
+
+    <dl class="mt-6 grid gap-4 border-t border-slate-100 pt-5 text-sm sm:grid-cols-2">
+      <div><dt class="text-slate-500">Comanda</dt><dd class="font-semibold"><a href="/comandas/{{ payment.order_id }}" class="hover:text-amber-600">#{{ payment.order_number }}</a></dd></div>
+      <div><dt class="text-slate-500">Mesa</dt><dd class="font-semibold">Mesa {{ payment.table_number }}</dd></div>
+      <div><dt class="text-slate-500">Cliente</dt><dd class="font-semibold">{{ payment.customer }}</dd></div>
+      <div><dt class="text-slate-500">Método</dt><dd class="font-semibold">{{ payment.method_label }}</dd></div>
+      {% if !payment.reference.is_empty() %}<div><dt class="text-slate-500">Referencia</dt><dd>{{ payment.reference }}</dd></div>{% endif %}
+      <div><dt class="text-slate-500">Cajero</dt><dd>{{ payment.cashier }}</dd></div>
+      <div><dt class="text-slate-500">Fecha de pago</dt><dd>{{ payment.time }}</dd></div>
+      {% if !session_opened.is_empty() %}<div><dt class="text-slate-500">Turno de caja</dt><dd>Abierto {{ session_opened }}</dd></div>{% endif %}
+      <div><dt class="text-slate-500">Total de la comanda</dt><dd class="font-semibold">{{ currency }}{{ order_total }}</dd></div>
+    </dl>
+
+    {% if !notes.is_empty() %}
+    <div class="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600"><strong>Notas:</strong> {{ notes }}</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

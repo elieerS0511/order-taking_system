@@ -1,0 +1,55 @@
+{% extends "layout.html" %}
+{% block title %}Proveedores{% endblock %}
+{% block page_title %}Proveedores{% endblock %}
+{% block page_subtitle %}Contactos para las compras de insumos{% endblock %}
+
+{% block actions %}
+<a href="/compras" class="btn btn-secondary btn-sm">Volver a compras</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid gap-6 xl:grid-cols-[340px_1fr]">
+  <section class="card card-pad h-fit">
+    <h2 class="card-title">Nuevo proveedor</h2>
+    <form method="post" action="/compras/proveedores" class="mt-4 space-y-3">
+      <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+      <div>
+        <label class="label" for="name">Nombre *</label>
+        <input class="input" id="name" name="name" required maxlength="120">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="label" for="contact_name">Contacto</label><input class="input" id="contact_name" name="contact_name" maxlength="120"></div>
+        <div><label class="label" for="phone">Teléfono</label><input class="input" id="phone" name="phone" maxlength="40"></div>
+      </div>
+      <div><label class="label" for="email">Correo</label><input class="input" type="email" id="email" name="email" maxlength="120"></div>
+      <div><label class="label" for="notes">Notas</label><textarea class="textarea" id="notes" name="notes" maxlength="500"></textarea></div>
+      <label class="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" class="checkbox" name="active" checked> Activo</label>
+      <button type="submit" class="btn btn-primary w-full">Crear proveedor</button>
+    </form>
+  </section>
+
+  <section class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Proveedor</th><th>Contacto</th><th>Teléfono</th><th>Correo</th><th>Activo</th><th></th></tr></thead>
+      <tbody>
+        {% for s in suppliers %}
+        <tr>
+          <form method="post" action="/compras/proveedores/{{ s.id }}">
+            <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+            <td><input class="input !w-44 !py-1.5" name="name" value="{{ s.name }}" required maxlength="120"></td>
+            <td><input class="input !w-36 !py-1.5" name="contact_name" value="{{ s.contact_name }}" maxlength="120"></td>
+            <td><input class="input !w-32 !py-1.5" name="phone" value="{{ s.phone }}" maxlength="40"></td>
+            <td><input class="input !w-48 !py-1.5" type="email" name="email" value="{{ s.email }}" maxlength="120"></td>
+            <td><input type="checkbox" class="checkbox" name="active" {% if s.active %}checked{% endif %}></td>
+            <td class="text-right"><button type="submit" class="btn btn-secondary btn-sm">Guardar</button></td>
+          </form>
+        </tr>
+        {% endfor %}
+        {% if suppliers.is_empty() %}
+        <tr><td colspan="6" class="py-10 text-center text-sm text-slate-500">Aún no hay proveedores.</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

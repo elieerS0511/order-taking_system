@@ -1,0 +1,122 @@
+{% extends "layout.html" %}
+{% block title %}{% if is_edit %}Editar comanda{% else %}Nueva comanda{% endif %}{% endblock %}
+{% block page_title %}{% if is_edit %}Modificar comanda #{{ order_number }}{% else %}Nueva comanda{% endif %}{% endblock %}
+{% block page_subtitle %}{{ table_label }} · Mesa {{ table_number }}{% endblock %}
+
+{% block actions %}
+<a href="{% if is_edit %}/comandas/{{ order_id }}{% else %}/tablero{% endif %}" class="btn btn-secondary btn-sm">
+  <svg class="h-4 w-4"><use href="#i-arrow-left"/></svg> Volver
+</a>
+{% endblock %}
+
+{% block content %}
+{% if is_edit %}
+<div class="mb-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+  <svg class="mt-0.5 h-4 w-4 shrink-0"><use href="#i-alert"/></svg>
+  <p>
+    Estás modificando una comanda confirmada (versión {{ order_version }}). Al guardar, subirá la versión y cocina verá la etiqueta
+    <strong>MODIFICADA</strong> con lo agregado y lo quitado. Los platos ya preparados no se vuelven a preparar.
+  </p>
+</div>
+{% endif %}
+
+<div id="pos-app" data-catalog="{{ catalog_json }}" data-cart="{{ initial_cart_json }}" data-mode="{% if is_edit %}edit{% else %}new{% endif %}" data-currency="{{ currency }}">
+  <form method="post" action="{% if is_edit %}/comandas/{{ order_id }}/editar{% else %}/mesas/{{ table_id }}/comanda{% endif %}" id="pos-form">
+    <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+    <input type="hidden" name="items" id="items-input">
+    <input type="hidden" name="remove" id="remove-input">
+    <input type="hidden" name="modify" id="modify-input">
+
+    <section class="card card-pad mb-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="card-title">Datos del cliente</h2>
+          <p class="card-sub">Solo el supervisor y el administrador ven estos datos.</p>
+        </div>
+        {% if is_edit %}<span class="badge badge-to_pay">La comanda ya está en cocina</span>{% endif %}
+      </div>
+      <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <label class="label" for="first_name">Nombre *</label>
+          <input class="input" id="first_name" name="first_name" value="{{ first_name }}" required {% if is_edit %}readonly{% endif %}>
+        </div>
+        <div>
+          <label class="label" for="last_name">Apellido *</label>
+          <input class="input" id="last_name" name="last_name" value="{{ last_name }}" required {% if is_edit %}readonly{% endif %}>
+        </div>
+        <div>
+          <label class="label" for="document">Cédula / documento</label>
+          <input class="input" id="document" name="document" value="{{ document }}" placeholder="V-12345678" {% if is_edit %}readonly{% endif %}>
+        </div>
+        <div>
+          <label class="label" for="guests">Comensales</label>
+          <input class="input" type="number" min="1" max="99" id="guests" name="guests" value="{{ guests }}" {% if is_edit %}readonly{% endif %}>
+        </div>
+      </div>
+      <div class="mt-3">
+        <label class="label" for="notes">Observaciones de la comanda</label>
+        <input class="input" id="notes" name="notes" value="{{ notes }}" placeholder="Ej: cumpleaños, silla para bebé, alergias…" {% if is_edit %}readonly{% endif %}>
+      </div>
+    </section>
+
+    <div class="grid gap-5 xl:grid-cols-[1fr_400px]">
+      <section class="min-w-0">
+        <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div class="relative flex-1">
+            <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"><use href="#i-search"/></svg>
+            <input type="search" id="product-search" class="input pl-9" placeholder="Buscar plato, bebida o postre…">
+          </div>
+          <p class="text-xs text-slate-500">Toca un producto para agregarlo</p>
+        </div>
+        <div id="category-chips" class="mb-4 flex flex-wrap gap-2"></div>
+        <div id="product-grid" class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 2xl:grid-cols-4"></div>
+      </section>
+
+      <aside class="xl:sticky xl:top-24 xl:h-fit">
+        <div class="card flex max-h-[calc(100vh-8rem)] flex-col">
+          <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+            <div>
+              <h2 class="card-title">Pedido</h2>
+              <p class="text-xs text-slate-500"><span id="cart-count">0</span> líneas</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" data-dialog-open="#cancel-wizard">Cancelar</button>
+          </div>
+          <div id="cart-lines" class="flex-1 space-y-2 overflow-y-auto p-3"></div>
+          <div id="cart-empty" class="px-4 py-8 text-center text-sm text-slate-500">
+            El pedido está vacío.<br>Selecciona productos del catálogo.
+          </div>
+          <div class="border-t border-slate-200 p-4">
+            <div id="pos-error" class="mb-3 hidden rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"></div>
+            <div class="mb-3 flex items-center justify-between">
+              <span class="text-sm font-semibold text-slate-600">Total</span>
+              <span class="text-2xl font-black text-slate-900">{{ currency }}<span id="cart-total">0.00</span></span>
+            </div>
+            {% if is_edit %}
+            <button type="submit" class="btn btn-primary w-full">Guardar modificación</button>
+            <p class="mt-2 text-center text-[11px] text-slate-500">Se enviará a cocina como comanda modificada.</p>
+            {% else %}
+            <button type="submit" class="btn btn-primary w-full">Confirmar y enviar a cocina</button>
+            <p class="mt-2 text-center text-[11px] text-slate-500">Después de confirmar, solo se puede modificar dejando rastro en cocina.</p>
+            {% endif %}
+          </div>
+        </div>
+      </aside>
+    </div>
+  </form>
+</div>
+
+<dialog id="cancel-wizard" class="w-full max-w-sm rounded-2xl p-0 backdrop:bg-slate-950/50">
+  <div class="card-pad">
+    <h3 class="text-lg font-bold text-slate-900">¿Descartar esta comanda?</h3>
+    <p class="mt-2 text-sm text-slate-500">Se perderán los cambios que no hayas guardado.</p>
+    <div class="mt-5 flex justify-end gap-2">
+      <button type="button" class="btn btn-secondary" data-dialog-close>Volver</button>
+      <a href="/tablero" class="btn btn-danger">Descartar</a>
+    </div>
+  </div>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/pos.js" defer></script>
+{% endblock %}

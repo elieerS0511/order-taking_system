@@ -1,0 +1,73 @@
+{% extends "layout.html" %}
+{% block title %}Categorías{% endblock %}
+{% block page_title %}Categorías{% endblock %}
+{% block page_subtitle %}Organiza el catálogo de productos y la carta{% endblock %}
+
+{% block actions %}
+<a href="/inventario" class="btn btn-secondary btn-sm">Volver al inventario</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid gap-6 xl:grid-cols-[360px_1fr]">
+  <section class="card card-pad h-fit">
+    <h2 class="card-title">Nueva categoría</h2>
+    <form method="post" action="/inventario/categorias" class="mt-4 space-y-3">
+      <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+      <div>
+        <label class="label" for="name">Nombre *</label>
+        <input class="input" id="name" name="name" required maxlength="80">
+      </div>
+      <div>
+        <label class="label" for="kind">Tipo</label>
+        <select class="select" id="kind" name="kind">
+          <option value="food">Comidas</option>
+          <option value="drink">Bebidas</option>
+          <option value="dessert">Postres</option>
+          <option value="ingredient">Ingredientes</option>
+          <option value="other">Otros</option>
+        </select>
+      </div>
+      <div>
+        <label class="label" for="sort_order">Orden</label>
+        <input class="input" type="number" id="sort_order" name="sort_order" value="0">
+      </div>
+      <label class="flex items-center gap-2 text-sm text-slate-600">
+        <input type="checkbox" class="checkbox" name="active" checked> Activa
+      </label>
+      <button type="submit" class="btn btn-primary w-full">Crear categoría</button>
+    </form>
+  </section>
+
+  <section class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Categoría</th><th>Tipo</th><th class="text-right">Productos</th><th>Orden</th><th>Activa</th><th></th></tr></thead>
+      <tbody>
+        {% for c in categories %}
+        <tr>
+          <form method="post" action="/inventario/categorias/{{ c.id }}">
+            <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+            <td><input class="input !w-44 !py-1.5" name="name" value="{{ c.name }}" required maxlength="80"></td>
+            <td>
+              <select class="select !w-36 !py-1.5" name="kind">
+                <option value="food" {% if c.kind == "food" %}selected{% endif %}>Comidas</option>
+                <option value="drink" {% if c.kind == "drink" %}selected{% endif %}>Bebidas</option>
+                <option value="dessert" {% if c.kind == "dessert" %}selected{% endif %}>Postres</option>
+                <option value="ingredient" {% if c.kind == "ingredient" %}selected{% endif %}>Ingredientes</option>
+                <option value="other" {% if c.kind == "other" %}selected{% endif %}>Otros</option>
+              </select>
+            </td>
+            <td class="text-right text-slate-500">{{ c.count }}</td>
+            <td><input class="input !w-20 !py-1.5" type="number" name="sort_order" value="{{ c.sort_order }}"></td>
+            <td><input type="checkbox" class="checkbox" name="active" {% if c.active %}checked{% endif %}></td>
+            <td class="text-right"><button type="submit" class="btn btn-secondary btn-sm">Guardar</button></td>
+          </form>
+        </tr>
+        {% endfor %}
+        {% if categories.is_empty() %}
+        <tr><td colspan="6" class="py-10 text-center text-sm text-slate-500">Aún no hay categorías.</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

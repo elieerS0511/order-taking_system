@@ -1,0 +1,49 @@
+{% extends "layout.html" %}
+{% block title %}Movimientos{% endblock %}
+{% block page_title %}Movimientos de inventario{% endblock %}
+{% block page_subtitle %}Entradas, salidas por venta, ajustes y mermas{% endblock %}
+
+{% block actions %}
+<a href="/inventario" class="btn btn-secondary btn-sm">Volver al inventario</a>
+{% endblock %}
+
+{% block content %}
+<form method="get" action="/inventario/movimientos" class="card card-pad mb-5 flex flex-wrap items-end gap-3">
+  <div class="min-w-[220px] flex-1">
+    <label class="label" for="producto">Producto</label>
+    <select class="select" id="producto" name="producto">
+      <option value="">Todos los productos</option>
+      {% for p in products %}
+      <option value="{{ p.id }}" {% if p.id == product_filter %}selected{% endif %}>{{ p.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button type="submit" class="btn btn-dark">Filtrar</button>
+</form>
+
+<div class="table-wrap">
+  <table class="table">
+    <thead><tr><th>Fecha</th><th>Producto</th><th>Tipo</th><th class="text-right">Cantidad</th><th>Nota</th><th>Usuario</th></tr></thead>
+    <tbody>
+      {% for m in movements %}
+      <tr>
+        <td class="text-slate-500">{{ m.time }}</td>
+        <td class="font-medium text-slate-900">{{ m.product }}</td>
+        <td>
+          {% if m.kind == "Venta" %}<span class="badge badge-confirmed">Venta</span>
+          {% else if m.kind == "Compra" %}<span class="badge badge-ready">Compra</span>
+          {% else if m.kind == "Ajuste" %}<span class="badge badge-to_pay">Ajuste</span>
+          {% else %}<span class="badge badge-pending">{{ m.kind }}</span>{% endif %}
+        </td>
+        <td class="text-right font-semibold {% if m.quantity.starts_with('-') %}text-rose-600{% endif %}">{{ m.quantity }}</td>
+        <td class="max-w-[240px] truncate text-slate-500">{{ m.note }}</td>
+        <td class="text-slate-500">{{ m.user }}</td>
+      </tr>
+      {% endfor %}
+      {% if movements.is_empty() %}
+      <tr><td colspan="6" class="py-12 text-center text-sm text-slate-500">No hay movimientos registrados.</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

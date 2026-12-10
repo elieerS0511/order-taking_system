@@ -1,0 +1,80 @@
+{% extends "layout.html" %}
+{% block title %}Tablero{% endblock %}
+{% block page_title %}Tablero de mesas{% endblock %}
+{% block page_subtitle %}{{ total }} mesas · selecciona una mesa libre para abrir la comanda{% endblock %}
+
+{% block actions %}
+{% if base.nav.can_manage_catalog %}
+<a href="/mesas" class="btn btn-secondary btn-sm">
+  <svg class="h-4 w-4"><use href="#i-cog"/></svg> Configurar mesas
+</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="mb-5 flex flex-wrap items-center gap-2 text-sm">
+  <span class="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 shadow-sm ring-1 ring-slate-200">
+    <span class="h-2.5 w-2.5 rounded-full bg-slate-300"></span> Libre <strong>{{ free }}</strong>
+  </span>
+  <span class="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 shadow-sm ring-1 ring-slate-200">
+    <span class="h-2.5 w-2.5 rounded-full bg-sky-500"></span> Ocupada <strong>{{ occupied }}</strong>
+  </span>
+  <span class="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 shadow-sm ring-1 ring-slate-200">
+    <span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span> En espera <strong>{{ waiting }}</strong>
+  </span>
+  <span class="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 shadow-sm ring-1 ring-slate-200">
+    <span class="h-2.5 w-2.5 rounded-full bg-amber-500"></span> Por cobrar <strong>{{ to_pay }}</strong>
+  </span>
+  <span class="ml-auto text-xs text-slate-500">Actualiza la página para ver cambios de cocina.</span>
+</div>
+
+<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+  {% for t in tables %}
+  {% if t.status == "free" %}
+  <a href="/mesas/{{ t.id }}/comanda/nueva" class="group flex min-h-[150px] flex-col justify-between rounded-2xl border-2 border-dashed border-slate-300 bg-white/70 p-4 transition hover:border-amber-400 hover:bg-white hover:shadow-lg">
+    <div class="flex items-start justify-between">
+      <span class="rounded-lg bg-slate-100 px-2 py-1 text-xs font-bold uppercase tracking-wide text-slate-500">{{ t.zone }}</span>
+      <span class="badge badge-free">Libre</span>
+    </div>
+    <div>
+      <p class="text-2xl font-black text-slate-900">{{ t.label }}</p>
+      <p class="text-xs text-slate-500">{{ t.capacity }} puestos</p>
+    </div>
+    <span class="text-sm font-semibold text-amber-600 opacity-0 transition group-hover:opacity-100">+ Abrir comanda</span>
+  </a>
+  {% else %}
+  <a href="{% if t.status == "to_pay" %}/comandas/{{ t.order_id }}/precuenta{% else %}/comandas/{{ t.order_id }}{% endif %}"
+     class="group flex min-h-[150px] flex-col justify-between rounded-2xl border-2 bg-white p-4 shadow-sm transition hover:shadow-lg
+     {% if t.status == "occupied" %}border-sky-200 hover:border-sky-400{% else if t.status == "waiting" %}border-emerald-200 hover:border-emerald-400{% else %}border-amber-300 hover:border-amber-500{% endif %}">
+    <div class="flex items-start justify-between gap-1">
+      <span class="rounded-lg bg-slate-100 px-2 py-1 text-xs font-bold uppercase tracking-wide text-slate-500">{{ t.zone }}</span>
+      {% if t.status == "occupied" %}<span class="badge badge-confirmed">Ocupada</span>
+      {% else if t.status == "waiting" %}<span class="badge badge-waiting">En espera</span>
+      {% else %}<span class="badge badge-to_pay">Por cobrar</span>{% endif %}
+    </div>
+    <div>
+      <p class="text-2xl font-black text-slate-900">{{ t.label }}</p>
+      <p class="truncate text-xs font-medium text-slate-600">{{ t.customer }}</p>
+      <p class="text-[11px] text-slate-400">Comanda #{{ t.order_number }} · {{ t.opened_at }}</p>
+    </div>
+    <div class="flex items-end justify-between gap-2">
+      <div>
+        <p class="text-sm font-bold text-slate-900">{{ currency }}{{ t.total }}</p>
+        <p class="text-[11px] text-slate-500">
+          {% if t.pending > 0 %}{{ t.pending }} por preparar{% else %}Sin pendientes{% endif %}
+        </p>
+      </div>
+      {% if t.is_modified %}<span class="badge badge-to_pay">MOD</span>{% endif %}
+    </div>
+  </a>
+  {% endif %}
+  {% endfor %}
+</div>
+
+{% if tables.is_empty() %}
+<div class="card card-pad mt-4 text-center">
+  <p class="text-sm text-slate-500">No hay mesas configuradas todavía.</p>
+  {% if base.nav.can_manage_catalog %}<a href="/mesas" class="btn btn-primary mt-4">Configurar mesas</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

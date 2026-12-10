@@ -1,0 +1,53 @@
+{% extends "layout.html" %}
+{% block title %}Usuarios{% endblock %}
+{% block page_title %}Usuarios{% endblock %}
+{% block page_subtitle %}Administradores, supervisores y cocineros{% endblock %}
+
+{% block actions %}
+<a href="/usuarios/nuevo" class="btn btn-primary btn-sm">
+  <svg class="h-4 w-4"><use href="#i-plus"/></svg> Nuevo usuario
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="table-wrap">
+  <table class="table">
+    <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Creado</th><th>Último acceso</th><th></th></tr></thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td class="font-semibold text-slate-900">{{ u.full_name }}</td>
+        <td class="text-slate-500">{{ u.email }}</td>
+        <td>
+          {% if u.role == "admin" %}<span class="badge badge-urgent">Administrador</span>
+          {% else if u.role == "supervisor" %}<span class="badge badge-confirmed">Supervisor</span>
+          {% else %}<span class="badge badge-ready">{{ u.role_label }}</span>{% endif %}
+        </td>
+        <td>{% if u.active %}<span class="badge badge-ready">Activo</span>{% else %}<span class="badge badge-cancelled">Inactivo</span>{% endif %}</td>
+        <td class="text-slate-500">{{ u.created_at }}</td>
+        <td class="text-slate-500">{{ u.last_login }}</td>
+        <td class="text-right"><a href="/usuarios/{{ u.id }}" class="btn btn-ghost btn-sm">Editar</a></td>
+      </tr>
+      {% endfor %}
+      {% if users.is_empty() %}
+      <tr><td colspan="7" class="py-12 text-center text-sm text-slate-500">No hay usuarios.</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+
+<div class="mt-5 grid gap-4 sm:grid-cols-3">
+  <div class="card card-pad">
+    <p class="font-semibold text-slate-900">Administrador</p>
+    <p class="mt-1 text-sm text-slate-500">Acceso total: configuración, usuarios, auditoría y todas las operaciones.</p>
+  </div>
+  <div class="card card-pad">
+    <p class="font-semibold text-slate-900">Supervisor</p>
+    <p class="mt-1 text-sm text-slate-500">Comandas, inventario, precios, caja y compras.</p>
+  </div>
+  <div class="card card-pad">
+    <p class="font-semibold text-slate-900">Cocinero</p>
+    <p class="mt-1 text-sm text-slate-500">Solo cocina, sin datos del cliente, y requisiciones de insumos.</p>
+  </div>
+</div>
+{% endblock %}

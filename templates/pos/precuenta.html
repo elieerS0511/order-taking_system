@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Precuenta #{{ order_number }} · {{ restaurant }}</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="bg-slate-200 py-6 print:bg-white print:py-0">
+<div class="no-print mx-auto mb-4 flex w-full max-w-[420px] items-center justify-between gap-2">
+  <a href="/comandas/{{ order_id }}" class="btn btn-secondary btn-sm">
+    <svg class="h-4 w-4"><use href="#i-arrow-left"/></svg> Volver
+  </a>
+  <div class="flex gap-2">
+    <button type="button" class="btn btn-dark btn-sm" data-print>
+      <svg class="h-4 w-4"><use href="#i-print"/></svg> Imprimir
+    </button>
+    {% if !is_paid %}
+    <a href="/comandas/{{ order_id }}/pagar" class="btn btn-success btn-sm">Cobrar</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="ticket-paper rounded-lg">
+  <div class="text-center">
+    <p class="text-base font-bold uppercase tracking-wide">{{ restaurant }}</p>
+    <p class="mt-1 text-[11px] uppercase tracking-widest text-slate-500">
+      {% if is_paid %}Comprobante de pago{% else %}Precuenta{% endif %}
+    </p>
+  </div>
+  <div class="divider-dashed"></div>
+
+  <div class="space-y-0.5">
+    <div class="flex justify-between"><span>Comanda</span><span>#{{ order_number }}</span></div>
+    <div class="flex justify-between"><span>Mesa</span><span>{{ table_label }}</span></div>
+    <div class="flex justify-between"><span>Cliente</span><span class="max-w-[60%] truncate text-right">{{ customer }}</span></div>
+    {% if !document.is_empty() %}<div class="flex justify-between"><span>Documento</span><span>{{ document }}</span></div>{% endif %}
+    <div class="flex justify-between"><span>Comensales</span><span>{{ guests }}</span></div>
+    <div class="flex justify-between"><span>Fecha</span><span>{{ created_at }}</span></div>
+    {% if !cashier.is_empty() %}<div class="flex justify-between"><span>Atendido por</span><span>{{ cashier }}</span></div>{% endif %}
+  </div>
+
+  <div class="divider-dashed"></div>
+
+  <table class="w-full text-[13px]">
+    <thead>
+      <tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
+        <th class="pb-1">Cant</th><th class="pb-1">Descripción</th><th class="pb-1 text-right">Importe</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      <tr class="align-top">
+        <td class="py-0.5 pr-2">{{ item.quantity }}</td>
+        <td class="py-0.5">
+          {{ item.name }}
+          {% if !item.notes.is_empty() %}<br><span class="text-[11px] text-slate-500">· {{ item.notes }}</span>{% endif %}
+        </td>
+        <td class="py-0.5 text-right">{{ currency }}{{ item.line_total }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="divider-dashed"></div>
+  <div class="flex justify-between text-base font-bold">
+    <span>TOTAL</span><span>{{ currency }}{{ total }}</span>
+  </div>
+
+  {% if is_paid %}
+  <div class="divider-dashed"></div>
+  <div class="space-y-0.5">
+    <div class="flex justify-between"><span>Método</span><span class="uppercase">{{ payment_method }}</span></div>
+    {% if !payment_reference.is_empty() %}<div class="flex justify-between"><span>Referencia</span><span>{{ payment_reference }}</span></div>{% endif %}
+    <div class="flex justify-between"><span>Pagado</span><span>{{ payment_time }}</span></div>
+    <p class="mt-2 text-center text-base font-bold uppercase tracking-widest">Pagado</p>
+  </div>
+  {% else %}
+  <p class="mt-3 text-center text-[11px] uppercase tracking-widest text-slate-500">Documento no fiscal</p>
+  {% endif %}
+
+  {% if !notes.is_empty() %}
+  <div class="divider-dashed"></div>
+  <p class="text-[11px] text-slate-600"><strong>Observaciones:</strong> {{ notes }}</p>
+  {% endif %}
+  {% if is_modified %}
+  <p class="mt-2 text-center text-[11px] font-semibold uppercase tracking-wide text-amber-700">Comanda modificada</p>
+  {% endif %}
+
+  <div class="divider-dashed"></div>
+  <p class="text-center text-[11px] text-slate-500">{{ footer }}</p>
+  <p class="mt-1 text-center text-[10px] text-slate-400">Generado por Comandera</p>
+</div>
+
+<svg xmlns="http://www.w3.org/2000/svg" class="hidden">
+  <symbol id="i-arrow-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 18l-6-6 6-6"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></symbol>
+</svg>
+<script src="/static/js/app.js" defer></script>
+</body>
+</html>

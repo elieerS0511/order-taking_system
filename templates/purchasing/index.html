@@ -1,0 +1,95 @@
+{% extends "layout.html" %}
+{% block title %}Compras{% endblock %}
+{% block page_title %}Compras y requisiciones{% endblock %}
+{% block page_subtitle %}{{ pending }} requisiciones pendientes de revisión{% endblock %}
+
+{% block actions %}
+<a href="/compras/proveedores" class="btn btn-secondary btn-sm">Proveedores</a>
+<a href="/compras/requisiciones/nueva" class="btn btn-secondary btn-sm">Nueva requisición</a>
+{% if can_approve %}
+<a href="/compras/ordenes/nueva" class="btn btn-primary btn-sm">
+  <svg class="h-4 w-4"><use href="#i-plus"/></svg> Registrar compra
+</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="grid gap-6 xl:grid-cols-[1.2fr_1fr]">
+  <section class="card">
+    <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      <div>
+        <h2 class="card-title">Requisiciones</h2>
+        <p class="card-sub">Solicitudes de insumos enviadas por cocina</p>
+      </div>
+    </div>
+    {% if requisitions.is_empty() %}
+    <p class="px-5 py-12 text-center text-sm text-slate-500">No hay requisiciones todavía.</p>
+    {% else %}
+    <ul class="divide-y divide-slate-100">
+      {% for r in requisitions %}
+      <li>
+        <a href="/compras/requisiciones/{{ r.id }}" class="flex items-center justify-between gap-3 px-5 py-3.5 transition hover:bg-slate-50">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="font-semibold text-slate-900">Req. #{{ r.number }}</span>
+              {% if r.priority == "urgent" %}<span class="badge badge-urgent">Urgente</span>{% endif %}
+              {% if r.status == "pending" %}<span class="badge badge-pending">Pendiente</span>
+              {% else if r.status == "approved" %}<span class="badge badge-approved">Aprobada</span>
+              {% else if r.status == "rejected" %}<span class="badge badge-rejected">Rechazada</span>
+              {% else if r.status == "received" %}<span class="badge badge-received">Recibida</span>
+              {% else %}<span class="badge badge-free">{{ r.status_label }}</span>{% endif %}
+            </div>
+            <p class="mt-0.5 truncate text-xs text-slate-500">{{ r.items_count }} insumos · {{ r.requested_by }} · {{ r.created_at }}</p>
+          </div>
+          <span class="text-slate-400">→</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      <div>
+        <h2 class="card-title">Compras recibidas</h2>
+        <p class="card-sub">Entradas de inventario registradas</p>
+      </div>
+    </div>
+    {% if purchases.is_empty() %}
+    <p class="px-5 py-12 text-center text-sm text-slate-500">Aún no se han registrado compras.</p>
+    {% else %}
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead><tr><th>Compra</th><th>Proveedor</th><th class="text-right">Total</th><th>Recibida</th></tr></thead>
+        <tbody>
+          {% for p in purchases %}
+          <tr>
+            <td class="font-semibold text-slate-900">#{{ p.number }}{% if !p.invoice_ref.is_empty() %}<span class="block text-[11px] text-slate-400">Fact. {{ p.invoice_ref }}</span>{% endif %}</td>
+            <td class="max-w-[160px] truncate">{{ p.supplier }}</td>
+            <td class="text-right font-semibold">{{ currency }}{{ p.total }}</td>
+            <td class="text-xs text-slate-500">{{ p.received_at }}<span class="block">{{ p.received_by }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </section>
+</div>
+
+<div class="mt-6 grid gap-4 sm:grid-cols-3">
+  <a href="/compras/requisiciones/nueva" class="card card-pad transition hover:border-amber-300 hover:shadow-md">
+    <p class="font-semibold text-slate-900">Pedir insumos</p>
+    <p class="mt-1 text-sm text-slate-500">Cocina solicita lo que falta y el supervisor aprueba.</p>
+  </a>
+  <a href="/compras/ordenes/nueva" class="card card-pad transition hover:border-amber-300 hover:shadow-md">
+    <p class="font-semibold text-slate-900">Registrar compra</p>
+    <p class="mt-1 text-sm text-slate-500">Sube el stock al recibir mercancía del proveedor.</p>
+  </a>
+  <a href="/inventario/movimientos" class="card card-pad transition hover:border-amber-300 hover:shadow-md">
+    <p class="font-semibold text-slate-900">Ver movimientos</p>
+    <p class="mt-1 text-sm text-slate-500">Audita todas las entradas y salidas de inventario.</p>
+  </a>
+</div>
+{% endblock %}

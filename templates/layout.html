@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}Panel{% endblock %} · {{ base.nav.restaurant }}</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/htmx.min.js" defer></script>
+  <script src="/static/js/app.js" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="hidden" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10.5 9-7 9 7V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-table" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18M4 9v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9M6 13v8M18 13v8M3 9l2-5h14l2 5"/></symbol>
+  <symbol id="i-kitchen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v7a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2V3M6.5 3v18M20 3c-1.5 2-2 4-2 6s.5 3 2 3v9"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m21 8-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/></symbol>
+  <symbol id="i-cash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></symbol>
+  <symbol id="i-cart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3 3 0 0 1 0 6M17.5 14.5A5.5 5.5 0 0 1 22 20"/></symbol>
+  <symbol id="i-cog" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 18l-6-6 6-6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></symbol>
+</svg>
+
+<div id="sidebar-overlay" class="fixed inset-0 z-30 hidden bg-slate-950/60 backdrop-blur-sm lg:hidden"></div>
+
+<div class="flex min-h-screen">
+  <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col bg-slate-900 text-slate-100 transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0">
+    <div class="flex items-center gap-3 border-b border-white/10 px-5 py-5">
+      <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-400 text-lg font-black text-slate-950">C</div>
+      <div class="min-w-0">
+        <p class="truncate text-sm font-bold uppercase tracking-widest text-amber-400">Comandera</p>
+        <p class="truncate text-sm text-slate-300">{{ base.nav.restaurant }}</p>
+      </div>
+      <button type="button" class="ml-auto rounded-lg p-1.5 text-slate-400 hover:bg-white/10 lg:hidden" data-sidebar-toggle aria-label="Cerrar menú">
+        <svg class="h-5 w-5"><use href="#i-x"/></svg>
+      </button>
+    </div>
+
+    <nav class="flex-1 overflow-y-auto px-3 pb-4">
+      <p class="sidebar-section">Operación</p>
+      <a href="/" class="sidebar-link {% if base.nav.active == "inicio" %}sidebar-link-active{% endif %}">
+        <svg class="h-5 w-5"><use href="#i-home"/></svg> Inicio
+      </a>
+      {% if base.nav.can_pos %}
+      <a href="/tablero" class="sidebar-link {% if base.nav.active == "tablero" %}sidebar-link-active{% endif %}">
+        <svg class="h-5 w-5"><use href="#i-table"/></svg> Tablero de mesas
+      </a>
+      {% endif %}
+      <a href="/cocina" class="sidebar-link {% if base.nav.active == "cocina" %}sidebar-link-active{% endif %}">
+        <svg class="h-5 w-5"><use href="#i-kitchen"/></svg> Cocina
+        {% if base.nav.is_cook %}<span class="ml-auto rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-300">mi vista</span>{% endif %}
+      </a>
+
+      {% if base.nav.can_manage_catalog %}
+      <p class="sidebar-section">Gestión</p>
+      <a href="/inventario" class="sidebar-link {% if base.nav.active == "inventario" %}sidebar-link-active{% endif %}">
+        <svg class="h-5 w-5"><use href="#i-box"/></svg> Inventario
+      </a>
+      {% endif %}
+      {% if base.nav.can_manage_payments %}
+      <a href="/caja" class="sidebar-link {% if base.nav.active == "caja" %}sidebar-link-active{% endif %}">
+        <svg class="h-5 w-5"><use href="#i-cash"/></svg> Caja
+      </a>
+      <a href="/pagos" class="sidebar-link {% if base.nav.active == "pagos" %}sidebar-link-active{% endif %}">
+        <svg class="h-5 w-5"><use href="#i-card"/></svg> Pagos
+      </a>
+      {% endif %}
+      <a href="/compras" class="sidebar-link {% if base.nav.active == "compras" %}sidebar-link-active{% endif %}">
+        <svg class="h-5 w-5"><use href="#i-cart"/></svg> Compras
+      </a>
+
+      {% if base.nav.can_manage_users || base.nav.can_view_audit || base.nav.is_admin %}
+      <p class="sidebar-section">Sistema</p>
+      {% endif %}
+      {% if base.nav.can_manage_users %}
+      <a href="/usuarios" class="sidebar-link {% if base.nav.active == "usuarios" %}sidebar-link-active{% endif %}">
+        <svg class="h-5 w-5"><use href="#i-users"/></svg> Usuarios
+      </a>
+      {% endif %}
+      {% if base.nav.can_view_audit %}
+      <a href="/auditoria" class="sidebar-link {% if base.nav.active == "auditoria" %}sidebar-link-active{% endif %}">
+        <svg class="h-5 w-5"><use href="#i-shield"/></svg> Auditoría
+      </a>
+      {% endif %}
+      {% if base.nav.is_admin %}
+      <a href="/ajustes" class="sidebar-link {% if base.nav.active == "ajustes" %}sidebar-link-active{% endif %}">
+        <svg class="h-5 w-5"><use href="#i-cog"/></svg> Ajustes
+      </a>
+      {% endif %}
+    </nav>
+
+    <div class="border-t border-white/10 p-4">
+      <div class="flex items-center gap-3">
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-bold text-amber-300">
+          {{ base.nav.initial }}
+        </div>
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-sm font-semibold text-white">{{ base.nav.user_name }}</p>
+          <p class="text-xs text-slate-400">{{ base.nav.role_label }}</p>
+        </div>
+        <form method="post" action="/logout">
+          <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+          <button type="submit" class="rounded-lg p-2 text-slate-400 transition hover:bg-white/10 hover:text-white" title="Cerrar sesión">
+            <svg class="h-5 w-5"><use href="#i-logout"/></svg>
+          </button>
+        </form>
+      </div>
+    </div>
+  </aside>
+
+  <div class="flex min-w-0 flex-1 flex-col">
+    <header class="no-print sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur sm:px-6">
+      <button type="button" class="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" data-sidebar-toggle aria-label="Abrir menú">
+        <svg class="h-6 w-6"><use href="#i-menu"/></svg>
+      </button>
+      <div class="min-w-0 flex-1">
+        <h1 class="truncate text-lg font-bold text-slate-900 sm:text-xl">{% block page_title %}Panel{% endblock %}</h1>
+        <p class="truncate text-xs text-slate-500">{% block page_subtitle %}{{ base.nav.restaurant }}{% endblock %}</p>
+      </div>
+      <div class="flex items-center gap-2">
+        {% block actions %}{% endblock %}
+      </div>
+    </header>
+
+    <main class="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+      <div class="mx-auto w-full max-w-[1400px]">
+        {% if !base.flash.ok.is_empty() %}
+        <div class="flash-ok">
+          <svg class="mt-0.5 h-4 w-4 shrink-0"><use href="#i-check"/></svg>
+          <p class="flex-1">{{ base.flash.ok }}</p>
+          <button type="button" class="text-emerald-600 hover:text-emerald-900" data-dismiss aria-label="Cerrar">&times;</button>
+        </div>
+        {% endif %}
+        {% if !base.flash.error.is_empty() %}
+        <div class="flash-error">
+          <svg class="mt-0.5 h-4 w-4 shrink-0"><use href="#i-alert"/></svg>
+          <p class="flex-1">{{ base.flash.error }}</p>
+          <button type="button" class="text-rose-600 hover:text-rose-900" data-dismiss aria-label="Cerrar">&times;</button>
+        </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+</div>
+{% block scripts %}{% endblock %}
+</body>
+</html>

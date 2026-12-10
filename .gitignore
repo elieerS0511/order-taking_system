@@ -1,0 +1,21 @@
+# Build artifacts
+/target/
+
+# Local environment variables (keep the template)
+.env
+.env.*
+!.env.example
+
+# Local secrets and credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.secret
+*.credentials
+/secrets/
+
+# Logs and OS files
+*.log
+.DS_Store

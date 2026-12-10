@@ -1,0 +1,84 @@
+{% extends "layout.html" %}
+{% block title %}Caja{% endblock %}
+{% block page_title %}Caja{% endblock %}
+{% block page_subtitle %}{% if has_session %}Turno abierto {{ opened_at }}{% else %}No hay turno de caja abierto{% endif %}{% endblock %}
+
+{% block actions %}
+<a href="/caja/historial" class="btn btn-secondary btn-sm">Cierres</a>
+<a href="/pagos" class="btn btn-secondary btn-sm">Pagos</a>
+{% endblock %}
+
+{% block content %}
+{% if !has_session %}
+<div class="card card-pad mx-auto max-w-lg">
+  <h2 class="text-xl font-bold text-slate-900">Abrir caja</h2>
+  <p class="mt-1 text-sm text-slate-500">Registra el fondo inicial del turno. Sin caja abierta no se pueden cobrar comandas.</p>
+  <form method="post" action="/caja/abrir" class="mt-5 space-y-4">
+    <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+    <div>
+      <label class="label" for="opening_amount">Fondo inicial ({{ currency }})</label>
+      <input class="input" id="opening_amount" name="opening_amount" inputmode="decimal" placeholder="0.00" value="0.00">
+    </div>
+    <div>
+      <label class="label" for="notes">Notas</label>
+      <input class="input" id="notes" name="notes" maxlength="200" placeholder="Opcional">
+    </div>
+    <button type="submit" class="btn btn-primary w-full">Abrir caja</button>
+  </form>
+</div>
+{% else %}
+<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  <div class="stat-card"><span class="stat-label">Ventas del turno</span><span class="stat-value">{{ currency }}{{ total_sales }}</span><span class="text-xs text-slate-500">{{ payment_count }} pagos</span></div>
+  <div class="stat-card"><span class="stat-label">Efectivo</span><span class="stat-value">{{ currency }}{{ cash_sales }}</span></div>
+  <div class="stat-card"><span class="stat-label">Tarjeta / transf. / móvil</span><span class="stat-value text-xl">{{ currency }}{{ card_sales }} · {{ currency }}{{ transfer_sales }} · {{ currency }}{{ mobile_sales }}</span></div>
+  <div class="stat-card"><span class="stat-label">Efectivo esperado en caja</span><span class="stat-value">{{ currency }}{{ expected_cash }}</span><span class="text-xs text-slate-500">Fondo {{ currency }}{{ opening_amount }}</span></div>
+</div>
+
+<div class="mt-5 grid gap-5 xl:grid-cols-[1.6fr_1fr]">
+  <section class="card">
+    <div class="border-b border-slate-100 px-5 py-4">
+      <h2 class="card-title">Pagos del turno</h2>
+      <p class="card-sub">Abierto por {{ opened_by }}</p>
+    </div>
+    {% if payments.is_empty() %}
+    <p class="px-5 py-12 text-center text-sm text-slate-500">Todavía no hay pagos en este turno.</p>
+    {% else %}
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead><tr><th>Hora</th><th>Mesa</th><th>Cliente</th><th>Método</th><th class="text-right">Monto</th><th></th></tr></thead>
+        <tbody>
+          {% for p in payments %}
+          <tr>
+            <td class="text-slate-500">{{ p.time }}</td>
+            <td>Mesa {{ p.table_number }}</td>
+            <td class="max-w-[180px] truncate">{{ p.customer }}</td>
+            <td>{{ p.method_label }}{% if !p.reference.is_empty() %}<span class="block text-[11px] text-slate-400">{{ p.reference }}</span>{% endif %}</td>
+            <td class="text-right font-semibold">{{ currency }}{{ p.amount }}</td>
+            <td class="text-right"><a href="/pagos/{{ p.id }}" class="btn btn-ghost btn-sm">Ver</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="card card-pad h-fit">
+    <h2 class="card-title">Cerrar caja</h2>
+    <p class="card-sub mt-1">Cuenta el efectivo físico antes de cerrar el turno.</p>
+    <form method="post" action="/caja/cerrar" class="mt-4 space-y-3" data-confirm="¿Cerrar la caja? No podrás cobrar hasta abrir un nuevo turno.">
+      <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+      <div>
+        <label class="label" for="counted_amount">Efectivo contado ({{ currency }})</label>
+        <input class="input" id="counted_amount" name="counted_amount" inputmode="decimal" required placeholder="{{ expected_cash }}">
+      </div>
+      <div>
+        <label class="label" for="notes">Observaciones</label>
+        <input class="input" id="notes" name="notes" maxlength="200">
+      </div>
+      <button type="submit" class="btn btn-dark w-full">Cerrar turno</button>
+    </form>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

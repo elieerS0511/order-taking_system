@@ -1,0 +1,65 @@
+{% extends "layout.html" %}
+{% block title %}Nueva requisición{% endblock %}
+{% block page_title %}Nueva requisición{% endblock %}
+{% block page_subtitle %}Solicita insumos al supervisor{% endblock %}
+
+{% block actions %}
+<a href="/compras" class="btn btn-secondary btn-sm">
+  <svg class="h-4 w-4"><use href="#i-arrow-left"/></svg> Compras
+</a>
+{% endblock %}
+
+{% block content %}
+<form method="post" action="/compras/requisiciones/nueva" class="card">
+  <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+  <div class="grid gap-3 border-b border-slate-100 px-5 py-4 sm:grid-cols-[1fr_220px]">
+    <div>
+      <label class="label" for="notes">Observaciones</label>
+      <input class="input" id="notes" name="notes" maxlength="200" placeholder="Ej: para el servicio del viernes">
+    </div>
+    <div>
+      <label class="label" for="priority">Prioridad</label>
+      <select class="select" id="priority" name="priority">
+        <option value="normal">Normal</option>
+        <option value="urgent">Urgente</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="px-5 py-3">
+    <div class="relative max-w-sm">
+      <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"><use href="#i-search"/></svg>
+      <input type="search" class="input pl-9" placeholder="Filtrar insumos…" data-filter-input>
+    </div>
+    <p class="mt-2 text-xs text-slate-500">Indica la cantidad que necesitas. Deja en blanco los que no pidas.</p>
+  </div>
+
+  <div class="overflow-x-auto">
+    <table class="table">
+      <thead><tr><th>Insumo</th><th>Categoría</th><th class="text-right">Stock</th><th class="text-right">Mínimo</th><th class="w-32">Cantidad</th></tr></thead>
+      <tbody>
+        {% for p in products %}
+        <tr data-filter-row>
+          <td>
+            <span class="font-medium text-slate-900">{{ p.name }}</span>
+            {% if p.low %}<span class="badge badge-cancelled ml-1">bajo</span>{% endif %}
+          </td>
+          <td class="text-slate-500">{{ p.category }}</td>
+          <td class="text-right">{{ p.stock }} {{ p.unit }}</td>
+          <td class="text-right text-slate-500">{{ p.min_stock }}</td>
+          <td><input class="input !py-1.5" name="qty_{{ p.id }}" inputmode="decimal" placeholder="0"></td>
+        </tr>
+        {% endfor %}
+        {% if products.is_empty() %}
+        <tr><td colspan="5" class="py-10 text-center text-sm text-slate-500">No hay insumos con control de stock.</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="flex justify-end gap-2 border-t border-slate-200 px-5 py-4">
+    <a href="/compras" class="btn btn-secondary">Cancelar</a>
+    <button type="submit" class="btn btn-primary">Enviar requisición</button>
+  </div>
+</form>
+{% endblock %}

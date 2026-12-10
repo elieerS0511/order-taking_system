@@ -1,0 +1,27 @@
+{% extends "layout.html" %}
+{% block title %}Cocina{% endblock %}
+{% block page_title %}Cocina{% endblock %}
+{% block page_subtitle %}{{ pending_orders }} comandas · {{ pending_items }} platos por preparar{% endblock %}
+
+{% block actions %}
+<button type="button" class="btn btn-secondary btn-sm" hx-get="/cocina/tablero" hx-target="#kitchen-board" hx-swap="innerHTML">
+  Actualizar
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="mb-5 flex flex-wrap items-center gap-3 text-sm">
+  <span class="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 shadow-sm ring-1 ring-slate-200">
+    <span class="h-2.5 w-2.5 rounded-full bg-sky-500"></span> Pendientes <strong>{{ pending_items }}</strong>
+  </span>
+  <span class="text-xs text-slate-500">Se actualiza automáticamente cada 20 segundos. Los platos listos salen del ticket.</span>
+</div>
+
+<div id="kitchen-board"
+     class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+     hx-get="/cocina/tablero"
+     hx-trigger="every 20s"
+     hx-swap="innerHTML">
+  {% include "kitchen/_tickets.html" %}
+</div>
+{% endblock %}

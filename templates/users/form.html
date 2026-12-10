@@ -1,0 +1,64 @@
+{% extends "layout.html" %}
+{% block title %}{% if is_edit %}Editar usuario{% else %}Nuevo usuario{% endif %}{% endblock %}
+{% block page_title %}{% if is_edit %}{{ full_name }}{% else %}Nuevo usuario{% endif %}{% endblock %}
+{% block page_subtitle %}{% if is_edit %}Actualiza datos, rol o contraseña{% else %}Crea una cuenta de acceso al sistema{% endif %}{% endblock %}
+
+{% block actions %}
+<a href="/usuarios" class="btn btn-secondary btn-sm">
+  <svg class="h-4 w-4"><use href="#i-arrow-left"/></svg> Usuarios
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl">
+  {% if !error.is_empty() %}
+  <div class="flash-error"><p>{{ error }}</p></div>
+  {% endif %}
+
+  <form method="post" action="{% if is_edit %}/usuarios/{{ user_id }}{% else %}/usuarios{% endif %}" class="card card-pad space-y-4">
+    <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+
+    <div>
+      <label class="label" for="full_name">Nombre completo *</label>
+      <input class="input" id="full_name" name="full_name" value="{{ full_name }}" required maxlength="120">
+    </div>
+    <div>
+      <label class="label" for="email">Correo *</label>
+      <input class="input" type="email" id="email" name="email" value="{{ email }}" required maxlength="160">
+    </div>
+    <div>
+      <label class="label" for="role">Rol *</label>
+      <select class="select" id="role" name="role">
+        <option value="admin" {% if role == "admin" %}selected{% endif %}>Administrador</option>
+        <option value="supervisor" {% if role == "supervisor" %}selected{% endif %}>Supervisor</option>
+        <option value="cook" {% if role == "cook" %}selected{% endif %}>Cocinero</option>
+      </select>
+      <p class="mt-1 text-xs text-slate-500">El cocinero no ve datos del cliente ni precios de la comanda.</p>
+    </div>
+
+    <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+      <h3 class="text-sm font-semibold text-slate-800">{% if is_edit %}Cambiar contraseña{% else %}Contraseña{% endif %}</h3>
+      <div class="mt-3 grid gap-3 sm:grid-cols-2">
+        <div>
+          <label class="label" for="password">Contraseña {% if !is_edit %}*{% endif %}</label>
+          <input class="input" type="password" id="password" name="password" minlength="8" autocomplete="new-password" {% if !is_edit %}required{% endif %} placeholder="{% if is_edit %}Dejar vacío para conservar{% else %}Mínimo 8 caracteres{% endif %}">
+        </div>
+        <div>
+          <label class="label" for="password_confirm">Confirmar contraseña</label>
+          <input class="input" type="password" id="password_confirm" name="password_confirm" minlength="8" autocomplete="new-password" {% if !is_edit %}required{% endif %}>
+        </div>
+      </div>
+      {% if is_edit %}<p class="mt-2 text-xs text-slate-500">Si la cambias, se cerrarán todas las sesiones del usuario.</p>{% endif %}
+    </div>
+
+    <label class="flex items-center gap-2 text-sm text-slate-700">
+      <input type="checkbox" class="checkbox" name="active" {% if active %}checked{% endif %}> Usuario activo
+    </label>
+
+    <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
+      <a href="/usuarios" class="btn btn-secondary">Cancelar</a>
+      <button type="submit" class="btn btn-primary">{% if is_edit %}Guardar cambios{% else %}Crear usuario{% endif %}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

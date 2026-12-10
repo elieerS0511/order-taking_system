@@ -1,0 +1,71 @@
+{% extends "layout.html" %}
+{% block title %}Mesas{% endblock %}
+{% block page_title %}Configuración de mesas{% endblock %}
+{% block page_subtitle %}Define cuántas mesas tiene el local y su capacidad{% endblock %}
+
+{% block actions %}
+<a href="/tablero" class="btn btn-secondary btn-sm">Volver al tablero</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid gap-6 xl:grid-cols-[360px_1fr]">
+  <section class="card card-pad h-fit">
+    <h2 class="card-title">Agregar mesa</h2>
+    <p class="card-sub mt-1">Los números de mesa no se pueden repetir.</p>
+    <form method="post" action="/mesas" class="mt-4 space-y-3">
+      <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="label" for="number">Número *</label>
+          <input class="input" type="number" min="1" id="number" name="number" required>
+        </div>
+        <div>
+          <label class="label" for="capacity">Capacidad</label>
+          <input class="input" type="number" min="1" id="capacity" name="capacity" value="4">
+        </div>
+      </div>
+      <div>
+        <label class="label" for="label">Etiqueta</label>
+        <input class="input" id="label" name="label" placeholder="Mesa VIP, Barra 1…">
+      </div>
+      <div>
+        <label class="label" for="zone">Zona</label>
+        <input class="input" id="zone" name="zone" placeholder="Salón, Terraza…">
+      </div>
+      <label class="flex items-center gap-2 text-sm text-slate-600">
+        <input type="checkbox" class="checkbox" name="active" checked> Activa
+      </label>
+      <button type="submit" class="btn btn-primary w-full">Crear mesa</button>
+    </form>
+  </section>
+
+  <section class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>Mesa</th><th>Etiqueta</th><th>Zona</th><th>Capacidad</th><th>Comandas</th><th>Activa</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for t in tables %}
+        <tr>
+          <form method="post" action="/mesas/{{ t.id }}">
+            <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+            <td>
+              <input class="input !w-20 !py-1.5" type="number" min="1" name="number" value="{{ t.number }}" required>
+            </td>
+            <td><input class="input !w-36 !py-1.5" name="label" value="{{ t.label }}" placeholder="—"></td>
+            <td><input class="input !w-32 !py-1.5" name="zone" value="{{ t.zone }}" placeholder="Salón"></td>
+            <td><input class="input !w-20 !py-1.5" type="number" min="1" name="capacity" value="{{ t.capacity }}"></td>
+            <td class="text-center text-slate-500">{{ t.orders_count }}</td>
+            <td><input type="checkbox" class="checkbox" name="active" {% if t.active %}checked{% endif %}></td>
+            <td><button type="submit" class="btn btn-secondary btn-sm">Guardar</button></td>
+          </form>
+        </tr>
+        {% endfor %}
+        {% if tables.is_empty() %}
+        <tr><td colspan="7" class="py-10 text-center text-sm text-slate-500">Aún no hay mesas.</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

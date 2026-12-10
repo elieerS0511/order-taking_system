@@ -1,0 +1,48 @@
+{% extends "layout.html" %}
+{% block title %}Ajustes{% endblock %}
+{% block page_title %}Ajustes del sistema{% endblock %}
+{% block page_subtitle %}Configuración general del restaurante{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl">
+  <form method="post" action="/ajustes" class="card card-pad space-y-4">
+    <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+
+    <div>
+      <label class="label" for="restaurant_name">Nombre del restaurante *</label>
+      <input class="input" id="restaurant_name" name="restaurant_name" value="{{ restaurant_name }}" required maxlength="80">
+      <p class="mt-1 text-xs text-slate-500">Aparece en la barra lateral, la precuenta y los tickets.</p>
+    </div>
+
+    <div class="grid gap-3 sm:grid-cols-2">
+      <div>
+        <label class="label" for="currency_symbol">Símbolo de moneda *</label>
+        <input class="input" id="currency_symbol" name="currency_symbol" value="{{ currency_symbol }}" required maxlength="6">
+      </div>
+      <div>
+        <label class="label" for="tax_rate">Impuesto (%)</label>
+        <input class="input" id="tax_rate" name="tax_rate" value="{{ tax_rate }}" inputmode="decimal">
+      </div>
+    </div>
+
+    <div>
+      <label class="label" for="ticket_footer">Pie de ticket</label>
+      <textarea class="textarea" id="ticket_footer" name="ticket_footer" maxlength="200" placeholder="¡Gracias por su visita!">{{ ticket_footer }}</textarea>
+    </div>
+
+    <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+      <label class="flex items-start gap-3 text-sm text-slate-700">
+        <input type="checkbox" class="checkbox mt-0.5" name="strict_stock" {% if strict_stock %}checked{% endif %}>
+        <span>
+          <strong class="text-slate-900">Bloquear venta sin stock</strong>
+          <span class="mt-0.5 block text-xs text-slate-500">Si está activo, no se podrá confirmar una comanda cuyos ingredientes no alcancen el inventario.</span>
+        </span>
+      </label>
+    </div>
+
+    <div class="flex justify-end border-t border-slate-100 pt-4">
+      <button type="submit" class="btn btn-primary">Guardar ajustes</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

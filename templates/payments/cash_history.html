@@ -1,0 +1,44 @@
+{% extends "layout.html" %}
+{% block title %}Cierres de caja{% endblock %}
+{% block page_title %}Historial de cierres{% endblock %}
+{% block page_subtitle %}Cuadres y diferencias por turno{% endblock %}
+
+{% block actions %}
+<a href="/caja" class="btn btn-secondary btn-sm">Volver a caja</a>
+{% endblock %}
+
+{% block content %}
+<div class="table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Apertura</th><th>Cierre</th><th>Abrió</th><th>Cerró</th>
+        <th class="text-right">Fondo</th><th class="text-right">Esperado</th><th class="text-right">Contado</th>
+        <th class="text-right">Diferencia</th><th class="text-right">Pagos</th><th>Estado</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in sessions %}
+      <tr>
+        <td class="text-slate-500">{{ s.opened_at }}</td>
+        <td class="text-slate-500">{{ s.closed_at }}</td>
+        <td>{{ s.opened_by }}</td>
+        <td>{{ s.closed_by }}</td>
+        <td class="text-right">{{ currency }}{{ s.opening_amount }}</td>
+        <td class="text-right">{{ currency }}{{ s.expected_amount }}</td>
+        <td class="text-right">{{ currency }}{{ s.counted_amount }}</td>
+        <td class="text-right font-semibold {% if s.difference != "—" && s.difference != "0.00" %}text-rose-600{% endif %}">{{ currency }}{{ s.difference }}</td>
+        <td class="text-right">{{ s.payment_count }}</td>
+        <td>
+          {% if s.status == "open" %}<span class="badge badge-to_pay">Abierta</span>
+          {% else %}<span class="badge badge-ready">Cerrada</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      {% if sessions.is_empty() %}
+      <tr><td colspan="10" class="py-12 text-center text-sm text-slate-500">No hay cierres registrados.</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

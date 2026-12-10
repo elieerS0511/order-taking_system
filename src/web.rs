@@ -1,0 +1,123 @@
+use std::collections::HashMap;
+
+use askama::Template;
+use axum::{
+    http::Uri,
+    response::{Html, Redirect},
+};
+use serde::Deserialize;
+
+use crate::{auth::AuthUser, error::AppResult, roles::Role, state::Settings};
+
+pub fn render<T: Template>(template: T) -> AppResult<Html<String>> {
+    Ok(Html(template.render()?))
+}
+
+/// Campos comunes de toda página (sidebar + mensajes flash).
+pub struct PageBase {
+    pub nav: Nav,
+    pub flash: Flash,
+}
+
+pub struct Nav {
+    pub user_name: String,
+    pub initial: String,
+    pub role: &'static str,
+    pub role_label: &'static str,
+    pub active: String,
+    pub restaurant: String,
+    pub currency: String,
+    pub is_admin: bool,
+    pub is_supervisor: bool,
+    pub is_cook: bool,
+    pub can_pos: bool,
+    pub can_create_orders: bool,
+    pub can_manage_catalog: bool,
+    pub can_manage_payments: bool,
+    pub can_approve_requisitions: bool,
+    pub can_manage_users: bool,
+    pub can_view_audit: bool,
+    pub csrf: String,
+}
+
+impl Nav {
+    pub fn new(user: &AuthUser, settings: &Settings, active: &str) -> Self {
+        let role = user.role;
+        Self {
+            user_name: user.full_name.clone(),
+            initial: user
+                .full_name
+                .chars()
+                .next()
+                .map(|c| c.to_uppercase().to_string())
+                .unwrap_or_else(|| "U".into()),
+            role: role.as_str(),
+            role_label: role.label(),
+            active: active.to_string(),
+            restaurant: settings.restaurant_name.clone(),
+            currency: settings.currency_symbol.clone(),
+            is_admin: role == Role::Admin,
+            is_supervisor: role == Role::Supervisor,
+            is_cook: role == Role::Cook,
+            can_pos: role.can_view_pos(),
+            can_create_orders: role.can_create_orders(),
+            can_manage_catalog: role.can_manage_catalog(),
+            can_manage_payments: role.can_manage_payments(),
+            can_approve_requisitions: role.can_approve_requisitions(),
+            can_manage_users: role.can_manage_users(),
+            can_view_audit: role.can_view_audit(),
+            csrf: user.csrf.clone(),
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct Flash {
+    pub ok: String,
+    pub error: String,
+}
+
+impl Flash {
+    pub fn from_uri(uri: &Uri) -> Self {
+        let params = query_map(uri);
+        Self {
+            ok: params.get("ok").cloned().unwrap_or_default(),
+            error: params.get("error").cloned().unwrap_or_default(),
+        }
+    }
+}
+
+pub fn query_map(uri: &Uri) -> HashMap<String, String> {
+    uri.query()
+        .and_then(|q| serde_urlencoded::from_str(q).ok())
+        .unwrap_or_default()
+}
+
+pub fn base(user: &AuthUser, settings: &Settings, active: &str, uri: &Uri) -> PageBase {
+    PageBase {
+        nav: Nav::new(user, settings, active),
+        flash: Flash::from_uri(uri),
+    }
+}
+
+/// Redirige agregando parámetros de consulta (mensajes, filtros).
+pub fn redirect_with(path: &str, params: &[(&str, String)]) -> Redirect {
+    if params.is_empty() {
+        return Redirect::to(path);
+    }
+    match serde_urlencoded::to_string(params) {
+        Ok(qs) => Redirect::to(&format!("{path}?{qs}")),
+        Err(_) => Redirect::to(path),
+    }
+}
+
+pub fn ok_redirect(path: &str, message: &str) -> Redirect {
+    redirect_with(path, &[("ok", message.to_string())])
+}
+
+pub fn err_redirect(path: &str, message: &str) -> Redirect {
+    redirect_with(path, &[("error", message.to_string())])
+}
+
+#[derive(Debug, Deserialize)]
+pub struct EmptyQuery {}

@@ -1,0 +1,88 @@
+{% extends "layout.html" %}
+{% block title %}Inventario{% endblock %}
+{% block page_title %}Inventario{% endblock %}
+{% block page_subtitle %}Productos, ingredientes, recetas y existencias{% endblock %}
+
+{% block actions %}
+<a href="/inventario/movimientos" class="btn btn-secondary btn-sm">Movimientos</a>
+<a href="/inventario/categorias" class="btn btn-secondary btn-sm">Categorías</a>
+<a href="/inventario/productos/nuevo" class="btn btn-primary btn-sm">
+  <svg class="h-4 w-4"><use href="#i-plus"/></svg> Nuevo producto
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  <div class="stat-card"><span class="stat-label">Productos activos</span><span class="stat-value">{{ total_products }}</span></div>
+  <div class="stat-card"><span class="stat-label">Ingredientes</span><span class="stat-value">{{ ingredients }}</span></div>
+  <a href="/inventario?tipo=" class="stat-card transition hover:border-rose-300">
+    <span class="stat-label">Stock bajo</span>
+    <span class="stat-value {% if low_stock > 0 %}text-rose-600{% endif %}">{{ low_stock }}</span>
+  </a>
+  <div class="stat-card"><span class="stat-label">Valor del inventario</span><span class="stat-value">{{ currency }}{{ stock_value }}</span></div>
+</div>
+
+<form method="get" action="/inventario" class="card card-pad mt-5">
+  <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_220px_220px_auto]">
+    <div class="relative">
+      <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"><use href="#i-search"/></svg>
+      <input class="input pl-9" type="search" name="q" value="{{ q }}" placeholder="Buscar por nombre o SKU…">
+    </div>
+    <select class="select" name="categoria">
+      <option value="">Todas las categorías</option>
+      {% for c in categories %}
+      <option value="{{ c.id }}" {% if c.id == category %}selected{% endif %}>{{ c.name }} ({{ c.count }})</option>
+      {% endfor %}
+    </select>
+    <select class="select" name="tipo">
+      <option value="">Todos los tipos</option>
+      <option value="simple" {% if product_type == "simple" %}selected{% endif %}>Simples</option>
+      <option value="prepared" {% if product_type == "prepared" %}selected{% endif %}>Preparados</option>
+      <option value="ingredient" {% if product_type == "ingredient" %}selected{% endif %}>Ingredientes</option>
+    </select>
+    <button type="submit" class="btn btn-dark">Filtrar</button>
+  </div>
+</form>
+
+<div class="table-wrap mt-5">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Producto</th><th>Categoría</th><th>Tipo</th>
+        <th class="text-right">Precio</th><th class="text-right">Stock</th><th>Receta</th><th>Estado</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in products %}
+      <tr>
+        <td>
+          <a href="/inventario/productos/{{ p.id }}" class="font-semibold text-slate-900 hover:text-amber-600">{{ p.name }}</a>
+          {% if p.low %}<span class="badge badge-cancelled ml-1">stock bajo</span>{% endif %}
+        </td>
+        <td class="text-slate-500">{{ p.category }}</td>
+        <td>
+          {% if p.needs_recipe %}<span class="badge badge-confirmed">Preparado</span>
+          {% else if p.kind == "ingredient" %}<span class="badge badge-pending">Ingrediente</span>
+          {% else %}<span class="badge badge-free">{{ p.type_label }}</span>{% endif %}
+        </td>
+        <td class="text-right font-semibold">{{ currency }}{{ p.price }}</td>
+        <td class="text-right {% if p.low %}font-bold text-rose-600{% endif %}">{{ p.stock }} {{ p.unit }}
+          {% if p.min_stock != "0" %}<span class="block text-[11px] text-slate-400">mín. {{ p.min_stock }}</span>{% endif %}
+        </td>
+        <td>
+          {% if p.needs_recipe %}
+            {% if p.has_recipe %}<a href="/inventario/productos/{{ p.id }}/receta" class="badge badge-ready">Configurada</a>
+            {% else %}<a href="/inventario/productos/{{ p.id }}/receta" class="badge badge-to_pay">Falta receta</a>{% endif %}
+          {% else %}<span class="text-xs text-slate-400">—</span>{% endif %}
+        </td>
+        <td>{% if p.active %}<span class="badge badge-ready">Activo</span>{% else %}<span class="badge badge-cancelled">Inactivo</span>{% endif %}</td>
+        <td class="text-right"><a href="/inventario/productos/{{ p.id }}" class="btn btn-ghost btn-sm">Editar</a></td>
+      </tr>
+      {% endfor %}
+      {% if products.is_empty() %}
+      <tr><td colspan="8" class="py-12 text-center text-sm text-slate-500">No hay productos con esos filtros.</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

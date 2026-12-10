@@ -1,0 +1,73 @@
+{% extends "layout.html" %}
+{% block title %}Cobrar comanda #{{ order_number }}{% endblock %}
+{% block page_title %}Cobrar comanda #{{ order_number }}{% endblock %}
+{% block page_subtitle %}Mesa {{ table_number }} · {{ customer }}{% endblock %}
+
+{% block actions %}
+<a href="/comandas/{{ order_id }}" class="btn btn-secondary btn-sm">
+  <svg class="h-4 w-4"><use href="#i-arrow-left"/></svg> Volver
+</a>
+{% endblock %}
+
+{% block content %}
+{% if !has_session %}
+<div class="mb-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+  <svg class="mt-0.5 h-4 w-4 shrink-0"><use href="#i-alert"/></svg>
+  <p class="flex-1">No hay un turno de caja abierto. <a href="/caja" class="font-semibold underline">Abre la caja</a> antes de cobrar.</p>
+</div>
+{% endif %}
+
+<div class="grid gap-5 xl:grid-cols-[1.3fr_1fr]">
+  <section class="card">
+    <div class="border-b border-slate-100 px-5 py-4">
+      <h2 class="card-title">Resumen de la cuenta</h2>
+      {% if !document.is_empty() %}<p class="card-sub">{{ document }}</p>{% endif %}
+    </div>
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead><tr><th>Producto</th><th class="text-right">Cant.</th><th class="text-right">Importe</th></tr></thead>
+        <tbody>
+          {% for item in items %}
+          <tr>
+            <td class="font-medium text-slate-900">{{ item.name }}</td>
+            <td class="text-right">{{ item.quantity }}</td>
+            <td class="text-right font-semibold">{{ currency }}{{ item.line_total }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="flex items-center justify-between border-t border-slate-200 px-5 py-4">
+      <span class="text-sm font-semibold uppercase tracking-wider text-slate-500">Total a cobrar</span>
+      <span class="text-3xl font-black text-slate-900">{{ currency }}{{ total }}</span>
+    </div>
+  </section>
+
+  <section class="card card-pad h-fit">
+    <h2 class="card-title">Registrar pago</h2>
+    <p class="card-sub mt-1">Al confirmar, la mesa se libera y la comanda queda pagada.</p>
+    <form method="post" action="/comandas/{{ order_id }}/pagar" class="mt-5 space-y-4" data-confirm="¿Confirmar el pago de {{ currency }}{{ total }}?">
+      <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+      <fieldset>
+        <legend class="label">Método de pago</legend>
+        <div class="grid grid-cols-2 gap-2">
+          {% for m in methods %}
+          <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:border-amber-400 has-[:checked]:border-amber-500 has-[:checked]:bg-amber-50">
+            <input type="radio" name="method" value="{{ m.value }}" class="h-4 w-4 text-amber-500" {% if loop.first %}checked{% endif %}>
+            {{ m.label }}
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <div>
+        <label class="label" for="reference">Referencia / comprobante</label>
+        <input class="input" id="reference" name="reference" maxlength="80" placeholder="Opcional para efectivo">
+      </div>
+      <button type="submit" class="btn btn-success btn-lg w-full" {% if !has_session %}disabled{% endif %}>
+        Confirmar pago {{ currency }}{{ total }}
+      </button>
+      <a href="/comandas/{{ order_id }}/precuenta" class="btn btn-ghost w-full">Imprimir precuenta antes de cobrar</a>
+    </form>
+  </section>
+</div>
+{% endblock %}

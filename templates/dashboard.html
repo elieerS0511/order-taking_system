@@ -1,0 +1,126 @@
+{% extends "layout.html" %}
+{% block title %}Inicio{% endblock %}
+{% block page_title %}Buenos días, {{ base.nav.user_name }}{% endblock %}
+{% block page_subtitle %}{{ today }} · Resumen operativo del día{% endblock %}
+
+{% block actions %}
+{% if base.nav.can_pos %}
+<a href="/tablero" class="btn btn-primary btn-sm sm:btn">
+  <svg class="h-4 w-4"><use href="#i-plus"/></svg> Nueva comanda
+</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  <div class="stat-card">
+    <span class="stat-label">Ventas de hoy</span>
+    <span class="stat-value">{{ base.nav.currency }}{{ sales_today }}</span>
+    <span class="text-xs text-slate-500">{{ orders_today }} comandas creadas</span>
+  </div>
+  <a href="/tablero" class="stat-card transition hover:border-amber-300 hover:shadow-md">
+    <span class="stat-label">Mesas ocupadas</span>
+    <span class="stat-value">{{ occupied_tables }}<span class="text-base font-medium text-slate-400"> / {{ total_tables }}</span></span>
+    <span class="text-xs text-slate-500">{{ active_orders }} comandas activas</span>
+  </a>
+  <a href="/cocina" class="stat-card transition hover:border-amber-300 hover:shadow-md">
+    <span class="stat-label">En cocina</span>
+    <span class="stat-value">{{ kitchen_pending }}</span>
+    <span class="text-xs text-slate-500">comandas por preparar</span>
+  </a>
+  <a href="/inventario?tipo=" class="stat-card transition hover:border-amber-300 hover:shadow-md">
+    <span class="stat-label">Stock bajo</span>
+    <span class="stat-value {% if low_stock > 0 %}text-rose-600{% endif %}">{{ low_stock }}</span>
+    <span class="text-xs text-slate-500">{{ pending_requisitions }} requisiciones pendientes</span>
+  </a>
+</div>
+
+<div class="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+  <section class="card">
+    <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      <div>
+        <h2 class="card-title">Últimas comandas</h2>
+        <p class="card-sub">Actividad reciente del salón</p>
+      </div>
+      <a href="/tablero" class="text-sm font-semibold text-amber-600 hover:text-amber-700">Ver tablero →</a>
+    </div>
+    {% if recent_orders.is_empty() %}
+    <div class="px-5 py-12 text-center">
+      <p class="text-sm text-slate-500">Todavía no hay comandas. Abre una mesa para empezar.</p>
+      {% if base.nav.can_pos %}<a href="/tablero" class="btn btn-primary btn-sm mt-4">Ir al tablero</a>{% endif %}
+    </div>
+    {% else %}
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead>
+          <tr><th>Comanda</th><th>Mesa</th><th>Cliente</th><th>Estado</th><th class="text-right">Total</th><th>Hora</th></tr>
+        </thead>
+        <tbody>
+          {% for o in recent_orders %}
+          <tr>
+            <td class="font-semibold text-slate-900">
+              <a href="/comandas/{{ o.id }}" class="hover:text-amber-600">#{{ o.number }}</a>
+              {% if o.is_modified %}<span class="ml-1 badge badge-to_pay">MOD</span>{% endif %}
+            </td>
+            <td>Mesa {{ o.table_number }}</td>
+            <td class="max-w-[180px] truncate">{{ o.customer }}</td>
+            <td>
+              {% if o.status == "confirmed" %}<span class="badge badge-confirmed">Confirmada</span>
+              {% else if o.status == "preparing" %}<span class="badge badge-preparing">En preparación</span>
+              {% else if o.status == "ready" %}<span class="badge badge-ready">Lista</span>
+              {% else if o.status == "served" %}<span class="badge badge-served">Servida</span>
+              {% else if o.status == "payment_pending" %}<span class="badge badge-payment_pending">Por cobrar</span>
+              {% else if o.status == "paid" %}<span class="badge badge-paid">Pagada</span>
+              {% else if o.status == "cancelled" %}<span class="badge badge-cancelled">Cancelada</span>
+              {% else %}<span class="badge badge-draft">{{ o.status }}</span>{% endif %}
+            </td>
+            <td class="text-right font-semibold">{{ base.nav.currency }}{{ o.total }}</td>
+            <td class="text-slate-500">{{ o.time }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </section>
+
+  <div class="space-y-6">
+    <section class="card">
+      <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        <div>
+          <h2 class="card-title">Stock bajo</h2>
+          <p class="card-sub">Insumos en o por debajo del mínimo</p>
+        </div>
+        <a href="/inventario" class="text-sm font-semibold text-amber-600 hover:text-amber-700">Inventario →</a>
+      </div>
+      {% if low_stock_items.is_empty() %}
+      <p class="px-5 py-8 text-center text-sm text-slate-500">Todo el inventario está por encima del mínimo.</p>
+      {% else %}
+      <ul class="divide-y divide-slate-100">
+        {% for item in low_stock_items %}
+        <li class="flex items-center justify-between gap-3 px-5 py-3">
+          <div class="min-w-0">
+            <p class="truncate text-sm font-medium text-slate-800">{{ item.name }}</p>
+            <p class="text-xs text-slate-500">Mínimo {{ item.min_quantity }} {{ item.unit }}</p>
+          </div>
+          <span class="badge badge-cancelled">{{ item.quantity }} {{ item.unit }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </section>
+
+    <section class="card card-pad">
+      <h2 class="card-title">Accesos rápidos</h2>
+      <div class="mt-4 grid grid-cols-2 gap-2">
+        {% if base.nav.can_pos %}<a href="/tablero" class="btn btn-secondary btn-sm justify-start">Tablero</a>{% endif %}
+        <a href="/cocina" class="btn btn-secondary btn-sm justify-start">Cocina</a>
+        {% if base.nav.can_manage_payments %}<a href="/caja" class="btn btn-secondary btn-sm justify-start">Caja</a>{% endif %}
+        {% if base.nav.can_manage_catalog %}<a href="/inventario" class="btn btn-secondary btn-sm justify-start">Inventario</a>{% endif %}
+        <a href="/compras" class="btn btn-secondary btn-sm justify-start">Compras</a>
+        {% if base.nav.can_manage_users %}<a href="/usuarios" class="btn btn-secondary btn-sm justify-start">Usuarios</a>{% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

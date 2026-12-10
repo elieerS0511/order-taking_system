@@ -1,0 +1,95 @@
+{% extends "layout.html" %}
+{% block title %}Receta · {{ product_name }}{% endblock %}
+{% block page_title %}Receta de {{ product_name }}{% endblock %}
+{% block page_subtitle %}Ingredientes que se descuentan por cada unidad vendida{% endblock %}
+
+{% block actions %}
+<a href="/inventario/productos/{{ product_id }}" class="btn btn-secondary btn-sm">
+  <svg class="h-4 w-4"><use href="#i-arrow-left"/></svg> Producto
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
+  <div class="space-y-5">
+    <section class="card card-pad">
+      <form method="post" action="/inventario/productos/{{ product_id }}/receta" class="grid gap-3 sm:grid-cols-[160px_1fr_auto] sm:items-end">
+        <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+        <div>
+          <label class="label" for="yield_quantity">Rendimiento</label>
+          <input class="input" id="yield_quantity" name="yield_quantity" value="{{ yield_quantity }}" inputmode="decimal">
+        </div>
+        <div>
+          <label class="label" for="notes">Notas de preparación</label>
+          <input class="input" id="notes" name="notes" value="{{ notes }}" maxlength="250" placeholder="Opcional">
+        </div>
+        <button type="submit" class="btn btn-secondary">Guardar receta</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="border-b border-slate-100 px-5 py-4">
+        <h2 class="card-title">Ingredientes</h2>
+        <p class="card-sub">Cantidad necesaria por cada lote de la receta</p>
+      </div>
+      {% if items.is_empty() %}
+      <p class="px-5 py-10 text-center text-sm text-slate-500">La receta está vacía. Agrega ingredientes abajo.</p>
+      {% else %}
+      <div class="overflow-x-auto">
+        <table class="table">
+          <thead><tr><th>Ingrediente</th><th class="text-right">Cantidad</th><th class="text-right">Costo unit.</th><th class="text-right">Costo</th><th></th></tr></thead>
+          <tbody>
+            {% for item in items %}
+            <tr>
+              <td class="font-medium text-slate-900">{{ item.name }}</td>
+              <td class="text-right">{{ item.quantity }} {{ item.unit }}</td>
+              <td class="text-right text-slate-500">{{ currency }}{{ item.unit_cost }}</td>
+              <td class="text-right font-semibold">{{ currency }}{{ item.line_cost }}</td>
+              <td class="text-right">
+                <form method="post" action="/inventario/productos/{{ product_id }}/receta/items/{{ item.id }}/eliminar">
+                  <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+                  <button type="submit" class="btn btn-ghost btn-sm text-rose-600">Quitar</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="space-y-5">
+    <section class="card card-pad">
+      <h2 class="card-title">Agregar ingrediente</h2>
+      <form method="post" action="/inventario/productos/{{ product_id }}/receta/items" class="mt-4 space-y-3">
+        <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+        <div>
+          <label class="label" for="ingredient_id">Ingrediente</label>
+          <select class="select" id="ingredient_id" name="ingredient_id" required>
+            <option value="">Selecciona…</option>
+            {% for ing in ingredients %}
+            <option value="{{ ing.id }}">{{ ing.name }} ({{ ing.unit }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="label" for="quantity">Cantidad</label>
+          <input class="input" id="quantity" name="quantity" inputmode="decimal" placeholder="0.15" required>
+        </div>
+        <button type="submit" class="btn btn-primary w-full">Agregar a la receta</button>
+      </form>
+    </section>
+
+    <section class="card card-pad">
+      <h2 class="card-title">Costos</h2>
+      <dl class="mt-4 space-y-3 text-sm">
+        <div class="flex justify-between"><dt class="text-slate-500">Precio de venta</dt><dd class="font-semibold">{{ currency }}{{ product_price }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-500">Costo de la receta</dt><dd class="font-semibold">{{ currency }}{{ cost }}</dd></div>
+        <div class="flex justify-between border-t border-slate-100 pt-3"><dt class="font-semibold text-slate-700">Margen bruto</dt><dd class="text-lg font-black {% if margin.starts_with('-') %}text-rose-600{% else %}text-emerald-600{% endif %}">{{ currency }}{{ margin }}</dd></div>
+      </dl>
+    </section>
+  </div>
+</div>
+{% endblock %}
