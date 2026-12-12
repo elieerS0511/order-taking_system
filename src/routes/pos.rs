@@ -76,7 +76,7 @@ pub async fn board(
     user: AuthUser,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_view_pos())?;
+    user.require(user.can_view_pos())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "tablero", &uri);
 
@@ -200,7 +200,7 @@ pub async fn tables_page(
     user: AuthUser,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_manage_catalog())?;
+    user.require(user.can_manage_catalog())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "mesas", &uri);
 
@@ -280,7 +280,7 @@ pub async fn create_table(
     user: AuthUser,
     Form(form): Form<TableForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_manage_catalog())?;
+    user.require(user.can_manage_catalog())?;
     user.check_csrf(&form.csrf)?;
     let (number, label, zone, capacity, active) = parse_table(&form)?;
 
@@ -322,7 +322,7 @@ pub async fn update_table(
     Path(id): Path<Uuid>,
     Form(form): Form<TableForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_manage_catalog())?;
+    user.require(user.can_manage_catalog())?;
     user.check_csrf(&form.csrf)?;
     let (number, label, zone, capacity, active) = parse_table(&form)?;
 
@@ -496,7 +496,7 @@ pub async fn wizard_new(
     user: AuthUser,
     Path(id): Path<Uuid>,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_create_orders())?;
+    user.require(user.can_create_orders())?;
     let settings = state.settings_snapshot().await;
     let uri = "/tablero".parse().unwrap();
     let base = base(&user, &settings, "tablero", &uri);
@@ -581,7 +581,7 @@ pub async fn create_order(
     Path(id): Path<Uuid>,
     Form(form): Form<CreateOrderForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_create_orders())?;
+    user.require(user.can_create_orders())?;
     user.check_csrf(&form.csrf)?;
 
     let guests: i32 = form.guests.trim().parse().unwrap_or(1);
@@ -613,7 +613,7 @@ pub async fn order_edit(
     user: AuthUser,
     Path(id): Path<Uuid>,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_create_orders())?;
+    user.require(user.can_create_orders())?;
     let settings = state.settings_snapshot().await;
     let uri = "/tablero".parse().unwrap();
     let base = base(&user, &settings, "tablero", &uri);
@@ -735,7 +735,7 @@ pub async fn order_modify(
     Path(id): Path<Uuid>,
     Form(form): Form<ModifyOrderForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_create_orders())?;
+    user.require(user.can_create_orders())?;
     user.check_csrf(&form.csrf)?;
 
     let add = if form.items.trim().is_empty() {
@@ -755,7 +755,17 @@ pub async fn order_modify(
             .map_err(|_| AppError::bad("Las notas de modificación no son válidas."))?
     };
 
-    orders::modify_order(&state, &user, id, ModifyOrderInput { add, remove, modify }).await?;
+    orders::modify_order(
+        &state,
+        &user,
+        id,
+        ModifyOrderInput {
+            add,
+            remove,
+            modify,
+        },
+    )
+    .await?;
 
     Ok(ok_redirect(
         &format!("/comandas/{id}"),
@@ -778,7 +788,7 @@ pub async fn order_cancel(
     Path(id): Path<Uuid>,
     Form(form): Form<CancelOrderForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_cancel_orders())?;
+    user.require(user.can_cancel_orders())?;
     user.check_csrf(&form.csrf)?;
     let reason = if form.reason.trim().is_empty() {
         "Cancelada por el supervisor"
@@ -957,7 +967,7 @@ pub async fn order_detail(
     Path(id): Path<Uuid>,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_view_pos())?;
+    user.require(user.can_view_pos())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "tablero", &uri);
     let (order, items, mods) = load_order(&state.db, id).await?;
@@ -982,7 +992,7 @@ pub async fn order_detail(
     .await?;
 
     let can_edit =
-        user.role.can_create_orders() && order.status != "paid" && order.status != "cancelled";
+        user.can_create_orders() && order.status != "paid" && order.status != "cancelled";
 
     let items = items
         .into_iter()
@@ -1055,7 +1065,7 @@ pub async fn order_detail(
             .unwrap_or_default(),
         payment_time: payment.as_ref().map(|p| p.time.clone()).unwrap_or_default(),
         can_edit,
-        can_pay: user.role.can_manage_payments()
+        can_pay: user.can_manage_payments()
             && order.status != "paid"
             && order.status != "cancelled",
         currency: settings.currency_symbol,
@@ -1096,7 +1106,7 @@ pub async fn precuenta(
     user: AuthUser,
     Path(id): Path<Uuid>,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_view_pos())?;
+    user.require(user.can_view_pos())?;
     let settings = state.settings_snapshot().await;
     let (order, items, _mods) = load_order(&state.db, id).await?;
 

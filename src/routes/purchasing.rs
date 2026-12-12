@@ -43,6 +43,7 @@ struct IndexTemplate {
     purchases: Vec<PurchaseRow>,
     pending: i64,
     can_approve: bool,
+    can_create: bool,
     currency: String,
 }
 
@@ -73,8 +74,11 @@ pub async fn index(
     user: AuthUser,
     uri: Uri,
 ) -> AppResult<Html<String>> {
+    user.require(user.can_access_purchasing())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "compras", &uri);
+    let can_approve = user.can_approve_requisitions();
+    let can_create = user.can_create_requisitions();
 
     let reqs: Vec<(Uuid, i64, String, String, String, i64, String)> = sqlx::query_as(
         r#"
@@ -83,15 +87,19 @@ pub async fn index(
                (select count(*) from requisition_items i where i.requisition_id = r.id) as items_count,
                to_char(r.created_at, 'DD/MM/YYYY HH24:MI') as created_at
         from requisitions r left join users u on u.id = r.requested_by
+        where ($1 or r.requested_by = $2)
         order by case r.status when 'pending' then 0 else 1 end, r.created_at desc
         limit 30
         "#,
     )
+    .bind(can_approve)
+    .bind(user.id)
     .fetch_all(&state.db)
     .await?;
 
-    let purchases: Vec<(Uuid, i64, String, String, Decimal, String, String, i64)> = sqlx::query_as(
-        r#"
+    let purchases: Vec<(Uuid, i64, String, String, Decimal, String, String, i64)> = if can_approve {
+        sqlx::query_as(
+            r#"
         select p.id, p.number, coalesce(s.name,'Sin proveedor') as supplier,
                coalesce(p.invoice_ref,'') as invoice_ref, p.total,
                coalesce(to_char(p.received_at, 'DD/MM/YYYY HH24:MI'), '') as received_at,
@@ -102,16 +110,20 @@ pub async fn index(
         left join users u on u.id = p.received_by
         order by p.created_at desc limit 20
         "#,
-    )
-    .fetch_all(&state.db)
-    .await?;
+        )
+        .fetch_all(&state.db)
+        .await?
+    } else {
+        Vec::new()
+    };
 
     let pending = reqs.iter().filter(|r| r.2 == "pending").count() as i64;
 
     render(IndexTemplate {
         base,
         pending,
-        can_approve: user.role.can_approve_requisitions(),
+        can_approve,
+        can_create,
         requisitions: reqs
             .into_iter()
             .map(
@@ -182,6 +194,7 @@ pub async fn requisition_new(
     user: AuthUser,
     uri: Uri,
 ) -> AppResult<Html<String>> {
+    user.require(user.can_create_requisitions())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "compras", &uri);
 
@@ -221,6 +234,7 @@ pub async fn requisition_create(
     user: AuthUser,
     Form(form): Form<HashMap<String, String>>,
 ) -> AppResult<Response> {
+    user.require(user.can_create_requisitions())?;
     user.check_csrf(form.get("csrf").map(String::as_str).unwrap_or(""))?;
 
     let mut lines = Vec::new();
@@ -343,6 +357,7 @@ pub async fn requisition_detail(
     Path(id): Path<Uuid>,
     uri: Uri,
 ) -> AppResult<Html<String>> {
+    user.require(user.can_access_purchasing())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "compras", &uri);
 
@@ -370,10 +385,12 @@ pub async fn requisition_detail(
         from requisitions r
         left join users u on u.id = r.requested_by
         left join users u2 on u2.id = r.reviewed_by
-        where r.id = $1
+        where r.id = $1 and ($2 or r.requested_by = $3)
         "#,
     )
     .bind(id)
+    .bind(user.can_approve_requisitions())
+    .bind(user.id)
     .fetch_optional(&state.db)
     .await?;
     let Some(row) = row else {
@@ -388,8 +405,8 @@ pub async fn requisition_detail(
     .fetch_all(&state.db)
     .await?;
 
-    let can_review = user.role.can_approve_requisitions() && row.status == "pending";
-    let can_purchase = user.role.can_approve_requisitions() && row.status == "approved";
+    let can_review = user.can_approve_requisitions() && row.status == "pending";
+    let can_purchase = user.can_approve_requisitions() && row.status == "approved";
 
     render(RequisitionDetailTemplate {
         base,
@@ -432,7 +449,7 @@ pub async fn requisition_approve(
     Path(id): Path<Uuid>,
     Form(form): Form<ReviewForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_approve_requisitions())?;
+    user.require(user.can_approve_requisitions())?;
     user.check_csrf(&form.csrf)?;
 
     let updated = sqlx::query(
@@ -475,7 +492,7 @@ pub async fn requisition_reject(
     Path(id): Path<Uuid>,
     Form(form): Form<ReviewForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_approve_requisitions())?;
+    user.require(user.can_approve_requisitions())?;
     user.check_csrf(&form.csrf)?;
 
     let updated = sqlx::query(
@@ -546,7 +563,7 @@ pub async fn purchase_new(
     user: AuthUser,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_approve_requisitions())?;
+    user.require(user.can_approve_requisitions())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "compras", &uri);
     let params = query_map(&uri);
@@ -628,7 +645,7 @@ pub async fn purchase_create(
     user: AuthUser,
     Form(form): Form<HashMap<String, String>>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_approve_requisitions())?;
+    user.require(user.can_approve_requisitions())?;
     user.check_csrf(form.get("csrf").map(String::as_str).unwrap_or(""))?;
 
     let mut lines: Vec<(Uuid, Decimal, Decimal)> = Vec::new();
@@ -788,7 +805,7 @@ pub async fn suppliers_page(
     user: AuthUser,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_approve_requisitions())?;
+    user.require(user.can_approve_requisitions())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "compras", &uri);
 
@@ -878,7 +895,7 @@ pub async fn supplier_create(
     user: AuthUser,
     Form(form): Form<SupplierForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_approve_requisitions())?;
+    user.require(user.can_approve_requisitions())?;
     user.check_csrf(&form.csrf)?;
     let (name, contact, phone, email, notes, active) = supplier_values(&form)?;
 
@@ -920,7 +937,7 @@ pub async fn supplier_update(
     Path(id): Path<Uuid>,
     Form(form): Form<SupplierForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_approve_requisitions())?;
+    user.require(user.can_approve_requisitions())?;
     user.check_csrf(&form.csrf)?;
     let (name, contact, phone, email, notes, active) = supplier_values(&form)?;
 

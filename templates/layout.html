@@ -51,20 +51,24 @@
 
     <nav class="flex-1 overflow-y-auto px-3 pb-4">
       <p class="sidebar-section">Operación</p>
+      {% if base.nav.can_view_dashboard %}
       <a href="/" class="sidebar-link {% if base.nav.active == "inicio" %}sidebar-link-active{% endif %}">
         <svg class="h-5 w-5"><use href="#i-home"/></svg> Inicio
       </a>
+      {% endif %}
       {% if base.nav.can_pos %}
       <a href="/tablero" class="sidebar-link {% if base.nav.active == "tablero" %}sidebar-link-active{% endif %}">
         <svg class="h-5 w-5"><use href="#i-table"/></svg> Tablero de mesas
       </a>
       {% endif %}
+      {% if base.nav.can_view_kitchen %}
       <a href="/cocina" class="sidebar-link {% if base.nav.active == "cocina" %}sidebar-link-active{% endif %}">
         <svg class="h-5 w-5"><use href="#i-kitchen"/></svg> Cocina
         {% if base.nav.is_cook %}<span class="ml-auto rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-300">mi vista</span>{% endif %}
       </a>
+      {% endif %}
 
-      {% if base.nav.can_manage_catalog %}
+      {% if base.nav.can_manage_catalog || base.nav.can_manage_stock %}
       <p class="sidebar-section">Gestión</p>
       <a href="/inventario" class="sidebar-link {% if base.nav.active == "inventario" %}sidebar-link-active{% endif %}">
         <svg class="h-5 w-5"><use href="#i-box"/></svg> Inventario
@@ -78,9 +82,11 @@
         <svg class="h-5 w-5"><use href="#i-card"/></svg> Pagos
       </a>
       {% endif %}
+      {% if base.nav.can_access_purchasing %}
       <a href="/compras" class="sidebar-link {% if base.nav.active == "compras" %}sidebar-link-active{% endif %}">
         <svg class="h-5 w-5"><use href="#i-cart"/></svg> Compras
       </a>
+      {% endif %}
 
       {% if base.nav.can_manage_users || base.nav.can_view_audit || base.nav.is_admin %}
       <p class="sidebar-section">Sistema</p>

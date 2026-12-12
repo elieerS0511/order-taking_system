@@ -56,10 +56,10 @@ impl Settings {
 }
 
 impl AppState {
-    pub async fn reload_settings(&self) {
-        if let Ok(s) = Settings::load(&self.db).await {
-            *self.settings.write().await = s;
-        }
+    pub async fn reload_settings(&self) -> sqlx::Result<()> {
+        let settings = Settings::load(&self.db).await?;
+        *self.settings.write().await = settings;
+        Ok(())
     }
 
     pub async fn settings_snapshot(&self) -> Settings {

@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 {% block title %}{% if is_edit %}Editar usuario{% else %}Nuevo usuario{% endif %}{% endblock %}
 {% block page_title %}{% if is_edit %}{{ full_name }}{% else %}Nuevo usuario{% endif %}{% endblock %}
-{% block page_subtitle %}{% if is_edit %}Actualiza datos, rol o contraseña{% else %}Crea una cuenta de acceso al sistema{% endif %}{% endblock %}
+{% block page_subtitle %}{% if is_edit %}Actualiza datos, permisos o contraseña{% else %}Crea una cuenta de acceso al sistema{% endif %}{% endblock %}
 
 {% block actions %}
 <a href="/usuarios" class="btn btn-secondary btn-sm">
@@ -33,8 +33,59 @@
         <option value="supervisor" {% if role == "supervisor" %}selected{% endif %}>Supervisor</option>
         <option value="cook" {% if role == "cook" %}selected{% endif %}>Cocinero</option>
       </select>
-      <p class="mt-1 text-xs text-slate-500">El cocinero no ve datos del cliente ni precios de la comanda.</p>
+      <p class="mt-1 text-xs text-slate-500">El rol es descriptivo; los permisos seleccionados abajo determinan el acceso.</p>
     </div>
+
+    <fieldset class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+      <legend class="px-1 text-sm font-semibold text-slate-800">Permisos de acceso</legend>
+      {% if role == "admin" %}
+      <p class="text-sm text-slate-600">El rol Administrador siempre tiene acceso total. Los checks no limitan a un administrador.</p>
+      {% else %}
+      <p class="mb-3 text-xs text-slate-500">El usuario solo podrá abrir los módulos y realizar las acciones marcadas. El rol no concede permisos adicionales.</p>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label class="flex items-start gap-2 text-sm text-slate-700">
+          <input type="checkbox" class="checkbox mt-0.5" name="view_dashboard" value="true" {% if permissions.view_dashboard %}checked{% endif %}>
+          <span><strong>Inicio</strong><span class="block text-xs text-slate-500">Resumen de ventas y operación, incluidas comandas recientes.</span></span>
+        </label>
+        <label class="flex items-start gap-2 text-sm text-slate-700">
+          <input type="checkbox" class="checkbox mt-0.5" name="view_pos" value="true" {% if permissions.view_pos %}checked{% endif %}>
+          <span><strong>Tablero de mesas</strong><span class="block text-xs text-slate-500">Consultar mesas y comandas.</span></span>
+        </label>
+        <label class="flex items-start gap-2 text-sm text-slate-700">
+          <input type="checkbox" class="checkbox mt-0.5" name="create_orders" value="true" {% if permissions.create_orders %}checked{% endif %}>
+          <span><strong>Crear y editar comandas</strong></span>
+        </label>
+        <label class="flex items-start gap-2 text-sm text-slate-700">
+          <input type="checkbox" class="checkbox mt-0.5" name="cancel_orders" value="true" {% if permissions.cancel_orders %}checked{% endif %}>
+          <span><strong>Cancelar comandas</strong></span>
+        </label>
+        <label class="flex items-start gap-2 text-sm text-slate-700">
+          <input type="checkbox" class="checkbox mt-0.5" name="manage_inventory" value="true" {% if permissions.manage_inventory %}checked{% endif %}>
+          <span><strong>Inventario y catálogo</strong><span class="block text-xs text-slate-500">Productos, categorías, recetas y stock.</span></span>
+        </label>
+        <label class="flex items-start gap-2 text-sm text-slate-700">
+          <input type="checkbox" class="checkbox mt-0.5" name="manage_payments" value="true" {% if permissions.manage_payments %}checked{% endif %}>
+          <span><strong>Caja y pagos</strong></span>
+        </label>
+        <label class="flex items-start gap-2 text-sm text-slate-700">
+          <input type="checkbox" class="checkbox mt-0.5" name="create_requisitions" value="true" {% if permissions.create_requisitions %}checked{% endif %}>
+          <span><strong>Crear requisiciones</strong><span class="block text-xs text-slate-500">Solo sus requisiciones y el formulario para pedir insumos.</span></span>
+        </label>
+        <label class="flex items-start gap-2 text-sm text-slate-700">
+          <input type="checkbox" class="checkbox mt-0.5" name="manage_purchases" value="true" {% if permissions.manage_purchases %}checked{% endif %}>
+          <span><strong>Administrar compras</strong><span class="block text-xs text-slate-500">Revisar requisiciones, proveedores y registrar compras.</span></span>
+        </label>
+        <label class="flex items-start gap-2 text-sm text-slate-700">
+          <input type="checkbox" class="checkbox mt-0.5" name="view_kitchen" value="true" {% if permissions.view_kitchen %}checked{% endif %}>
+          <span><strong>Ver cocina</strong></span>
+        </label>
+        <label class="flex items-start gap-2 text-sm text-slate-700">
+          <input type="checkbox" class="checkbox mt-0.5" name="mark_kitchen_ready" value="true" {% if permissions.mark_kitchen_ready %}checked{% endif %}>
+          <span><strong>Marcar platos listos</strong><span class="block text-xs text-slate-500">Requiere también el permiso para ver cocina.</span></span>
+        </label>
+      </div>
+      {% endif %}
+    </fieldset>
 
     <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
       <h3 class="text-sm font-semibold text-slate-800">{% if is_edit %}Cambiar contraseña{% else %}Contraseña{% endif %}</h3>

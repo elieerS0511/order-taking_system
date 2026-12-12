@@ -126,7 +126,7 @@ pub async fn cash_page(
     user: AuthUser,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_manage_payments())?;
+    user.require(user.can_manage_payments())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "caja", &uri);
 
@@ -191,7 +191,7 @@ pub async fn cash_open(
     user: AuthUser,
     Form(form): Form<CashOpenForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_manage_payments())?;
+    user.require(user.can_manage_payments())?;
     user.check_csrf(&form.csrf)?;
     let amount = if form.opening_amount.trim().is_empty() {
         Decimal::ZERO
@@ -217,7 +217,7 @@ pub async fn cash_close(
     user: AuthUser,
     Form(form): Form<CashCloseForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_manage_payments())?;
+    user.require(user.can_manage_payments())?;
     user.check_csrf(&form.csrf)?;
     let counted = parse_decimal(&form.counted_amount).map_err(AppError::bad)?;
     cash::close_session(&state, &user, counted, &form.notes).await?;
@@ -243,7 +243,7 @@ pub async fn history(
     user: AuthUser,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_manage_payments())?;
+    user.require(user.can_manage_payments())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "pagos", &uri);
     let params = query_map(&uri);
@@ -319,7 +319,7 @@ pub async fn payment_detail(
     Path(id): Path<Uuid>,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_manage_payments())?;
+    user.require(user.can_manage_payments())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "pagos", &uri);
 
@@ -417,7 +417,7 @@ pub async fn pay_page(
     Path(id): Path<Uuid>,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_manage_payments())?;
+    user.require(user.can_manage_payments())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "caja", &uri);
 
@@ -523,7 +523,7 @@ pub async fn pay_submit(
     Path(id): Path<Uuid>,
     Form(form): Form<PayForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_manage_payments())?;
+    user.require(user.can_manage_payments())?;
     user.check_csrf(&form.csrf)?;
     cash::pay_order(&state, &user, id, &form.method, &form.reference).await?;
     audit::log(
@@ -579,7 +579,7 @@ pub async fn cash_history(
     user: AuthUser,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_manage_payments())?;
+    user.require(user.can_manage_payments())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "caja", &uri);
 

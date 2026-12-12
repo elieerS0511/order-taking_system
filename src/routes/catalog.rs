@@ -100,7 +100,7 @@ pub async fn index(
     user: AuthUser,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_manage_catalog())?;
+    user.require(user.can_manage_catalog())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "inventario", &uri);
     let params = query_map(&uri);
@@ -284,7 +284,7 @@ pub async fn product_new(
     user: AuthUser,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_manage_catalog())?;
+    user.require(user.can_manage_catalog())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "inventario", &uri);
 
@@ -451,7 +451,7 @@ pub async fn product_create(
     user: AuthUser,
     Form(form): Form<ProductForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_manage_catalog())?;
+    user.require(user.can_manage_catalog())?;
     user.check_csrf(&form.csrf)?;
     let data = parse_product(&form)?;
 
@@ -534,7 +534,7 @@ pub async fn product_edit(
     Path(id): Path<Uuid>,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_manage_catalog())?;
+    user.require(user.can_manage_catalog())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "inventario", &uri);
 
@@ -629,7 +629,7 @@ pub async fn product_update(
     Path(id): Path<Uuid>,
     Form(form): Form<ProductForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_manage_catalog())?;
+    user.require(user.can_manage_catalog())?;
     user.check_csrf(&form.csrf)?;
     let data = parse_product(&form)?;
 
@@ -736,7 +736,7 @@ pub async fn recipe_page(
     Path(id): Path<Uuid>,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_manage_catalog())?;
+    user.require(user.can_manage_catalog())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "inventario", &uri);
 
@@ -860,7 +860,7 @@ pub async fn recipe_save(
     Path(id): Path<Uuid>,
     Form(form): Form<RecipeForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_manage_catalog())?;
+    user.require(user.can_manage_catalog())?;
     user.check_csrf(&form.csrf)?;
 
     let product_type: Option<String> =
@@ -930,7 +930,7 @@ pub async fn recipe_add_item(
     Path(id): Path<Uuid>,
     Form(form): Form<RecipeItemForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_manage_catalog())?;
+    user.require(user.can_manage_catalog())?;
     user.check_csrf(&form.csrf)?;
 
     let recipe_id: Option<Uuid> =
@@ -983,7 +983,7 @@ pub async fn recipe_remove_item(
     Path((id, item_id)): Path<(Uuid, Uuid)>,
     Form(form): Form<CsrfForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_manage_catalog())?;
+    user.require(user.can_manage_catalog())?;
     user.check_csrf(&form.csrf)?;
 
     sqlx::query(
@@ -1029,7 +1029,7 @@ pub async fn stock_adjust(
     Path(id): Path<Uuid>,
     Form(form): Form<StockForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_manage_stock())?;
+    user.require(user.can_manage_stock())?;
     user.check_csrf(&form.csrf)?;
 
     let quantity = parse_decimal(&form.quantity).map_err(AppError::bad)?;
@@ -1092,7 +1092,7 @@ pub async fn categories_page(
     user: AuthUser,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_manage_catalog())?;
+    user.require(user.can_manage_catalog())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "inventario", &uri);
 
@@ -1174,7 +1174,7 @@ pub async fn category_create(
     user: AuthUser,
     Form(form): Form<CategoryForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_manage_catalog())?;
+    user.require(user.can_manage_catalog())?;
     user.check_csrf(&form.csrf)?;
     let (name, kind, sort_order, active) = parse_category(&form)?;
 
@@ -1211,7 +1211,7 @@ pub async fn category_update(
     Path(id): Path<Uuid>,
     Form(form): Form<CategoryForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_manage_catalog())?;
+    user.require(user.can_manage_catalog())?;
     user.check_csrf(&form.csrf)?;
     let (name, kind, sort_order, active) = parse_category(&form)?;
 
@@ -1262,7 +1262,7 @@ pub async fn movements_page(
     user: AuthUser,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_manage_catalog())?;
+    user.require(user.can_manage_catalog())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "inventario", &uri);
     let params = query_map(&uri);

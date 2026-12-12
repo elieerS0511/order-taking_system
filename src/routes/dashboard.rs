@@ -4,7 +4,7 @@ use rust_decimal::Decimal;
 
 use crate::{
     auth::AuthUser,
-    error::AppResult,
+    error::{AppError, AppResult},
     format::money,
     state::AppState,
     web::{base, render},
@@ -82,8 +82,12 @@ pub async fn index(
     user: AuthUser,
     uri: Uri,
 ) -> AppResult<axum::response::Response> {
-    if user.role == crate::roles::Role::Cook {
-        return Ok(Redirect::to("/cocina").into_response());
+    if !user.can_view_dashboard() {
+        let home = user.home();
+        if home == "/" {
+            return Err(AppError::Forbidden);
+        }
+        return Ok(Redirect::to(home).into_response());
     }
 
     let settings = state.settings_snapshot().await;

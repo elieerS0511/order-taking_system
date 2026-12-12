@@ -12,7 +12,7 @@ use crate::{
     audit,
     auth::{AuthUser, hash_password},
     error::{AppError, AppResult},
-    roles::Role,
+    roles::{Permissions, Role},
     state::AppState,
     web::{PageBase, base, ok_redirect, render},
 };
@@ -44,6 +44,7 @@ struct UserFormTemplate {
     full_name: String,
     email: String,
     role: String,
+    permissions: Permissions,
     active: bool,
     error: String,
 }
@@ -53,7 +54,7 @@ pub async fn index(
     user: AuthUser,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_manage_users())?;
+    user.require(user.can_manage_users())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "usuarios", &uri);
 
@@ -95,7 +96,7 @@ pub async fn user_new(
     user: AuthUser,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_manage_users())?;
+    user.require(user.can_manage_users())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "usuarios", &uri);
     let flash = crate::web::Flash::from_uri(&uri);
@@ -107,6 +108,7 @@ pub async fn user_new(
         full_name: String::new(),
         email: String::new(),
         role: "supervisor".into(),
+        permissions: Permissions::default(),
         active: true,
         error: flash.error,
     })
@@ -118,19 +120,22 @@ pub async fn user_edit(
     Path(id): Path<Uuid>,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_manage_users())?;
+    user.require(user.can_manage_users())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "usuarios", &uri);
     let flash = crate::web::Flash::from_uri(&uri);
 
-    let row: Option<(String, String, String, bool)> =
-        sqlx::query_as("select full_name, email, role, active from users where id = $1")
-            .bind(id)
-            .fetch_optional(&state.db)
-            .await?;
-    let Some((full_name, email, role, active)) = row else {
+    let row: Option<(String, String, String, bool, sqlx::types::Json<Permissions>)> =
+        sqlx::query_as(
+            "select full_name, email, role, active, permissions from users where id = $1",
+        )
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?;
+    let Some((full_name, email, role, active, permissions)) = row else {
         return Err(AppError::NotFound("el usuario"));
     };
+    let parsed_role = Role::parse(&role).ok_or_else(|| AppError::bad("Rol inválido."))?;
 
     render(UserFormTemplate {
         base,
@@ -139,6 +144,11 @@ pub async fn user_edit(
         full_name,
         email,
         role,
+        permissions: if parsed_role.is_admin() {
+            Permissions::default()
+        } else {
+            permissions.0
+        },
         active,
         error: flash.error,
     })
@@ -160,12 +170,32 @@ pub struct UserForm {
     pub password: String,
     #[serde(default)]
     pub password_confirm: String,
+    #[serde(default)]
+    pub view_dashboard: Option<String>,
+    #[serde(default)]
+    pub view_pos: Option<String>,
+    #[serde(default)]
+    pub create_orders: Option<String>,
+    #[serde(default)]
+    pub cancel_orders: Option<String>,
+    #[serde(default)]
+    pub manage_inventory: Option<String>,
+    #[serde(default)]
+    pub manage_payments: Option<String>,
+    #[serde(default)]
+    pub create_requisitions: Option<String>,
+    #[serde(default)]
+    pub manage_purchases: Option<String>,
+    #[serde(default)]
+    pub view_kitchen: Option<String>,
+    #[serde(default)]
+    pub mark_kitchen_ready: Option<String>,
 }
 
 fn validate_user(
     form: &UserForm,
     is_edit: bool,
-) -> AppResult<(String, String, Role, bool, Option<String>)> {
+) -> AppResult<(String, String, Role, bool, Option<String>, Permissions)> {
     let full_name = form.full_name.trim();
     if full_name.len() < 3 {
         return Err(AppError::bad("El nombre completo es obligatorio."));
@@ -176,6 +206,22 @@ fn validate_user(
     }
     let role = Role::parse(&form.role).ok_or_else(|| AppError::bad("Rol inválido."))?;
     let active = form.active.is_some();
+    let permissions = if role.is_admin() {
+        Permissions::default()
+    } else {
+        Permissions {
+            view_dashboard: form.view_dashboard.is_some(),
+            view_pos: form.view_pos.is_some(),
+            create_orders: form.create_orders.is_some(),
+            cancel_orders: form.cancel_orders.is_some(),
+            manage_inventory: form.manage_inventory.is_some(),
+            manage_payments: form.manage_payments.is_some(),
+            create_requisitions: form.create_requisitions.is_some(),
+            manage_purchases: form.manage_purchases.is_some(),
+            view_kitchen: form.view_kitchen.is_some(),
+            mark_kitchen_ready: form.mark_kitchen_ready.is_some(),
+        }
+    };
 
     let password = if form.password.is_empty() && is_edit {
         None
@@ -197,6 +243,7 @@ fn validate_user(
         role,
         active,
         password,
+        permissions,
     ))
 }
 
@@ -205,17 +252,17 @@ pub async fn user_create(
     user: AuthUser,
     Form(form): Form<UserForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_manage_users())?;
+    user.require(user.can_manage_users())?;
     user.check_csrf(&form.csrf)?;
-    let (full_name, email, role, active, password) = validate_user(&form, false)?;
+    let (full_name, email, role, active, password, permissions) = validate_user(&form, false)?;
     let Some(password) = password else {
         return Err(AppError::bad("La contraseña es obligatoria."));
     };
     let hash = hash_password(&password)?;
 
     let id: Option<Uuid> = sqlx::query_scalar(
-        "insert into users (full_name, email, password_hash, role, active)
-         values ($1, $2, $3, $4, $5)
+        "insert into users (full_name, email, password_hash, role, active, permissions)
+         values ($1, $2, $3, $4, $5, $6)
          on conflict (email) do nothing
          returning id",
     )
@@ -224,6 +271,7 @@ pub async fn user_create(
     .bind(hash)
     .bind(role.as_str())
     .bind(active)
+    .bind(sqlx::types::Json(permissions))
     .fetch_optional(&state.db)
     .await?;
 
@@ -237,7 +285,11 @@ pub async fn user_create(
         "usuario.creado",
         "user",
         id,
-        serde_json::json!({ "email": email, "rol": role.as_str() }),
+        serde_json::json!({
+            "email": email,
+            "rol": role.as_str(),
+            "permisos": permissions
+        }),
     )
     .await;
 
@@ -250,9 +302,9 @@ pub async fn user_update(
     Path(id): Path<Uuid>,
     Form(form): Form<UserForm>,
 ) -> AppResult<Response> {
-    user.require(user.role.can_manage_users())?;
+    user.require(user.can_manage_users())?;
     user.check_csrf(&form.csrf)?;
-    let (full_name, email, role, active, password) = validate_user(&form, true)?;
+    let (full_name, email, role, active, password, permissions) = validate_user(&form, true)?;
 
     let tx = state.db.begin().await?;
     let mut tx = tx;
@@ -287,7 +339,8 @@ pub async fn user_update(
     let updated = sqlx::query(
         "update users
          set full_name = $2, email = $3, role = $4, active = $5,
-             password_hash = coalesce($6, password_hash), updated_at = now()
+             password_hash = coalesce($6, password_hash), permissions = $7,
+             updated_at = now()
          where id = $1",
     )
     .bind(id)
@@ -296,6 +349,7 @@ pub async fn user_update(
     .bind(role.as_str())
     .bind(active)
     .bind(hash)
+    .bind(sqlx::types::Json(permissions))
     .execute(&mut *tx)
     .await;
 
@@ -321,7 +375,12 @@ pub async fn user_update(
         "usuario.actualizado",
         "user",
         id,
-        serde_json::json!({ "email": email, "rol": role.as_str(), "activo": active }),
+        serde_json::json!({
+            "email": email,
+            "rol": role.as_str(),
+            "activo": active,
+            "permisos": permissions
+        }),
     )
     .await?;
     tx.commit().await?;

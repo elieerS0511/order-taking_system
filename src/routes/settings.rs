@@ -124,7 +124,7 @@ pub async fn save(
     }
     tx.commit().await?;
 
-    state.reload_settings().await;
+    state.reload_settings().await?;
     audit::log(
         &state.db,
         Some(&user),

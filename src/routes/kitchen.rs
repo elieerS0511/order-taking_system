@@ -208,7 +208,7 @@ pub async fn board(
     user: AuthUser,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_view_kitchen())?;
+    user.require(user.can_view_kitchen())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "cocina", &uri);
     let tickets = load_tickets(&state.db).await?;
@@ -228,7 +228,7 @@ pub async fn board_fragment(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_view_kitchen())?;
+    user.require(user.can_view_kitchen())?;
     let tickets = load_tickets(&state.db).await?;
     let (pending_orders, pending_items) = counts(&tickets);
 
@@ -242,10 +242,7 @@ pub async fn board_fragment(
 }
 
 fn can_mark(user: &AuthUser) -> bool {
-    matches!(
-        user.role,
-        crate::roles::Role::Cook | crate::roles::Role::Admin
-    )
+    user.can_mark_kitchen_ready()
 }
 
 #[derive(Deserialize)]

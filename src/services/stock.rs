@@ -136,7 +136,7 @@ pub async fn apply_delta(
         return Ok(());
     };
 
-    if strict && delta.is_sign_negative() && current.quantity + delta < Decimal::ZERO {
+    if insufficient_stock(strict, current.quantity, delta) {
         return Err(AppError::bad(format!(
             "Stock insuficiente de «{}»: disponible {}, requerido {}.",
             current.name,
@@ -167,6 +167,10 @@ pub async fn apply_delta(
     .await?;
 
     Ok(())
+}
+
+fn insufficient_stock(strict: bool, current: Decimal, delta: Decimal) -> bool {
+    strict && delta.is_sign_negative() && current + delta < Decimal::ZERO
 }
 
 /// Ajuste manual de inventario (positivo o negativo) con motivo.
@@ -248,4 +252,21 @@ pub async fn receive_purchase_line(
     .await?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::insufficient_stock;
+    use rust_decimal::Decimal;
+
+    #[test]
+    fn strict_stock_rejects_sales_below_zero_but_allows_exact_balance() {
+        assert!(insufficient_stock(true, Decimal::ZERO, Decimal::from(-1)));
+        assert!(!insufficient_stock(
+            true,
+            Decimal::from(2),
+            Decimal::from(-2)
+        ));
+        assert!(!insufficient_stock(false, Decimal::ZERO, Decimal::from(-1)));
+    }
 }

@@ -106,6 +106,14 @@ fn clean_notes(value: &str) -> Option<String> {
     }
 }
 
+async fn strict_stock_enabled(tx: &mut Transaction<'_, Postgres>) -> AppResult<bool> {
+    Ok(sqlx::query_scalar(
+        "select coalesce((select value = 'true' from settings where key = 'strict_stock'), false)",
+    )
+    .fetch_one(&mut **tx)
+    .await?)
+}
+
 pub async fn create_order(
     state: &AppState,
     user: &AuthUser,
@@ -124,8 +132,8 @@ pub async fn create_order(
         ));
     }
 
-    let strict = state.settings.read().await.strict_stock;
     let mut tx = state.db.begin().await?;
+    let strict = strict_stock_enabled(&mut tx).await?;
 
     let table_number: Option<i32> =
         sqlx::query_scalar("select number from dining_tables where id = $1 and active for update")
@@ -290,8 +298,8 @@ pub async fn modify_order(
         return Err(AppError::bad("No hay cambios para aplicar."));
     }
 
-    let strict = state.settings.read().await.strict_stock;
     let mut tx = state.db.begin().await?;
+    let strict = strict_stock_enabled(&mut tx).await?;
 
     #[derive(sqlx::FromRow)]
     struct OrderRow {

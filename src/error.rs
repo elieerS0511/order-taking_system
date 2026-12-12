@@ -77,7 +77,7 @@ impl IntoResponse for AppError {
             AppError::Forbidden => (
                 StatusCode::FORBIDDEN,
                 "Acceso denegado",
-                "Tu rol no tiene permisos para realizar esta acción.".to_string(),
+                "Tu usuario no tiene permisos para realizar esta acción.".to_string(),
             ),
             AppError::Internal(msg) => {
                 tracing::error!(error = %msg, "error interno");

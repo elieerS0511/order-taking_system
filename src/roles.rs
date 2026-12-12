@@ -1,4 +1,4 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -34,72 +34,54 @@ impl Role {
         }
     }
 
-    pub fn home(&self) -> &'static str {
-        match self {
-            Role::Cook => "/cocina",
-            _ => "/",
-        }
-    }
-
-    fn at_least(&self, other: Role) -> bool {
-        match (self, other) {
-            (Role::Admin, _) => true,
-            (Role::Supervisor, Role::Supervisor) => true,
-            (Role::Cook, Role::Cook) => true,
-            _ => false,
+    pub fn home(&self, permissions: &Permissions) -> &'static str {
+        if self.is_admin() || permissions.view_dashboard {
+            "/"
+        } else if permissions.view_kitchen {
+            "/cocina"
+        } else if permissions.create_requisitions || permissions.manage_purchases {
+            "/compras"
+        } else if permissions.view_pos || permissions.create_orders || permissions.cancel_orders {
+            "/tablero"
+        } else if permissions.manage_inventory {
+            "/inventario"
+        } else if permissions.manage_payments {
+            "/caja"
+        } else {
+            "/"
         }
     }
 
     pub fn is_admin(&self) -> bool {
         matches!(self, Role::Admin)
     }
+}
 
-    // --- capacidades -------------------------------------------------------
-    pub fn can_manage_users(&self) -> bool {
-        self.is_admin()
-    }
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Permissions {
+    pub view_dashboard: bool,
+    pub view_pos: bool,
+    pub create_orders: bool,
+    pub cancel_orders: bool,
+    pub manage_inventory: bool,
+    pub manage_payments: bool,
+    pub create_requisitions: bool,
+    pub manage_purchases: bool,
+    pub view_kitchen: bool,
+    pub mark_kitchen_ready: bool,
+}
 
-    pub fn can_view_pos(&self) -> bool {
-        self.at_least(Role::Supervisor)
-    }
-
-    pub fn can_create_orders(&self) -> bool {
-        self.at_least(Role::Supervisor)
-    }
-
-    pub fn can_cancel_orders(&self) -> bool {
-        self.at_least(Role::Supervisor)
-    }
-
-    pub fn can_manage_catalog(&self) -> bool {
-        self.at_least(Role::Supervisor)
-    }
-
-    pub fn can_manage_stock(&self) -> bool {
-        self.at_least(Role::Supervisor)
-    }
-
-    pub fn can_manage_payments(&self) -> bool {
-        self.at_least(Role::Supervisor)
-    }
-
-    pub fn can_approve_requisitions(&self) -> bool {
-        self.at_least(Role::Supervisor)
-    }
-
-    pub fn can_create_requisitions(&self) -> bool {
-        true
-    }
-
-    pub fn can_view_kitchen(&self) -> bool {
-        true
-    }
-
-    pub fn can_view_audit(&self) -> bool {
-        self.is_admin()
-    }
-
-    pub fn can_edit_paid_orders(&self) -> bool {
-        self.is_admin()
+impl Permissions {
+    pub fn has_any_access(&self) -> bool {
+        self.view_dashboard
+            || self.view_pos
+            || self.create_orders
+            || self.cancel_orders
+            || self.manage_inventory
+            || self.manage_payments
+            || self.create_requisitions
+            || self.manage_purchases
+            || self.view_kitchen
     }
 }

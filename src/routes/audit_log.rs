@@ -32,7 +32,7 @@ pub async fn index(
     user: AuthUser,
     uri: Uri,
 ) -> AppResult<Html<String>> {
-    user.require(user.role.can_view_audit())?;
+    user.require(user.can_view_audit())?;
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "auditoria", &uri);
     let params = query_map(&uri);

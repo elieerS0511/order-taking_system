@@ -1,6 +1,6 @@
 use axum::{http::StatusCode, response::IntoResponse};
 
-use crate::{roles::Role, state::AppState};
+use crate::state::AppState;
 
 pub mod audit_log;
 pub mod catalog;
@@ -127,9 +127,4 @@ pub fn router(state: AppState) -> axum::Router {
 
 async fn health() -> impl IntoResponse {
     (StatusCode::OK, "ok")
-}
-
-/// Página de inicio del rol cocinero: no accede al dashboard financiero.
-pub fn is_cook(role: &Role) -> bool {
-    *role == Role::Cook
 }

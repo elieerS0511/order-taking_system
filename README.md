@@ -15,9 +15,10 @@ Sistema web de comandas para restaurantes: salón, cocina, inventario con receta
 
 ## Roles
 
-- **Administrador**: acceso total, usuarios, ajustes, auditoría y cualquier operación.
-- **Supervisor**: comandas (crear, modificar, cancelar), tablero, cocina, inventario y precios, caja, pagos, compras y proveedores.
-- **Cocinero**: solo cocina (sin datos personales del cliente) y creación de requisiciones de insumos.
+- **Administrador**: acceso total y administración de usuarios.
+- **Supervisor** y **Cocinero**: roles descriptivos; sus módulos y acciones se asignan por usuario desde **Usuarios → Editar → Permisos de acceso**.
+
+Los checks también se aplican en las rutas del servidor, no solo en el menú. Por ejemplo, al marcar únicamente **Crear requisiciones**, el usuario podrá enviar y consultar sus propias solicitudes, sin acceso a cocina, proveedores, compras recibidas ni otros módulos. Los usuarios existentes conservan permisos equivalentes a su rol anterior; las cuentas nuevas empiezan sin permisos hasta que el administrador los seleccione. Cambiar los permisos afecta también a las sesiones abiertas.
 
 Reglas clave:
 

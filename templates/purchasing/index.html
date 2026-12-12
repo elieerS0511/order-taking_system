@@ -4,8 +4,12 @@
 {% block page_subtitle %}{{ pending }} requisiciones pendientes de revisión{% endblock %}
 
 {% block actions %}
+{% if can_approve %}
 <a href="/compras/proveedores" class="btn btn-secondary btn-sm">Proveedores</a>
+{% endif %}
+{% if can_create %}
 <a href="/compras/requisiciones/nueva" class="btn btn-secondary btn-sm">Nueva requisición</a>
+{% endif %}
 {% if can_approve %}
 <a href="/compras/ordenes/nueva" class="btn btn-primary btn-sm">
   <svg class="h-4 w-4"><use href="#i-plus"/></svg> Registrar compra
@@ -14,7 +18,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="grid gap-6 xl:grid-cols-[1.2fr_1fr]">
+<div class="{% if can_approve %}grid gap-6 xl:grid-cols-[1.2fr_1fr]{% else %}space-y-6{% endif %}">
   <section class="card">
     <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
       <div>
@@ -49,6 +53,7 @@
     {% endif %}
   </section>
 
+  {% if can_approve %}
   <section class="card">
     <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
       <div>
@@ -76,20 +81,27 @@
     </div>
     {% endif %}
   </section>
+  {% endif %}
 </div>
 
 <div class="mt-6 grid gap-4 sm:grid-cols-3">
+  {% if can_create %}
   <a href="/compras/requisiciones/nueva" class="card card-pad transition hover:border-amber-300 hover:shadow-md">
     <p class="font-semibold text-slate-900">Pedir insumos</p>
     <p class="mt-1 text-sm text-slate-500">Cocina solicita lo que falta y el supervisor aprueba.</p>
   </a>
+  {% endif %}
+  {% if can_approve %}
   <a href="/compras/ordenes/nueva" class="card card-pad transition hover:border-amber-300 hover:shadow-md">
     <p class="font-semibold text-slate-900">Registrar compra</p>
     <p class="mt-1 text-sm text-slate-500">Sube el stock al recibir mercancía del proveedor.</p>
   </a>
+  {% if base.nav.can_manage_catalog || base.nav.can_manage_stock %}
   <a href="/inventario/movimientos" class="card card-pad transition hover:border-amber-300 hover:shadow-md">
     <p class="font-semibold text-slate-900">Ver movimientos</p>
     <p class="mt-1 text-sm text-slate-500">Audita todas las entradas y salidas de inventario.</p>
   </a>
+  {% endif %}
+  {% endif %}
 </div>
 {% endblock %}

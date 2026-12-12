@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use crate::{
     error::{AppError, AppResult},
-    roles::Role,
+    roles::{Permissions, Role},
     state::AppState,
 };
 
@@ -26,11 +26,76 @@ pub struct AuthUser {
     pub full_name: String,
     pub email: String,
     pub role: Role,
+    pub permissions: Permissions,
     pub csrf: String,
     pub token_hash: String,
 }
 
 impl AuthUser {
+    pub fn can_view_dashboard(&self) -> bool {
+        self.role.is_admin() || self.permissions.view_dashboard
+    }
+
+    pub fn can_view_pos(&self) -> bool {
+        self.role.is_admin()
+            || self.permissions.view_pos
+            || self.permissions.create_orders
+            || self.permissions.cancel_orders
+    }
+
+    pub fn can_create_orders(&self) -> bool {
+        self.role.is_admin() || self.permissions.create_orders
+    }
+
+    pub fn can_cancel_orders(&self) -> bool {
+        self.role.is_admin() || self.permissions.cancel_orders
+    }
+
+    pub fn can_manage_catalog(&self) -> bool {
+        self.role.is_admin() || self.permissions.manage_inventory
+    }
+
+    pub fn can_manage_stock(&self) -> bool {
+        self.role.is_admin() || self.permissions.manage_inventory
+    }
+
+    pub fn can_manage_payments(&self) -> bool {
+        self.role.is_admin() || self.permissions.manage_payments
+    }
+
+    pub fn can_approve_requisitions(&self) -> bool {
+        self.role.is_admin() || self.permissions.manage_purchases
+    }
+
+    pub fn can_create_requisitions(&self) -> bool {
+        self.role.is_admin() || self.permissions.create_requisitions
+    }
+
+    pub fn can_access_purchasing(&self) -> bool {
+        self.can_create_requisitions() || self.can_approve_requisitions()
+    }
+
+    pub fn can_view_kitchen(&self) -> bool {
+        self.role.is_admin() || self.permissions.view_kitchen
+    }
+
+    pub fn can_mark_kitchen_ready(&self) -> bool {
+        self.role.is_admin()
+            || (self.permissions.view_kitchen && self.permissions.mark_kitchen_ready)
+    }
+
+    pub fn can_manage_users(&self) -> bool {
+        self.role.is_admin()
+    }
+
+    pub fn can_view_audit(&self) -> bool {
+        self.role.is_admin()
+    }
+
+    pub fn home(&self) -> &'static str {
+        self.role.home(&self.permissions)
+    }
+
     pub fn require(&self, allowed: bool) -> AppResult<()> {
         if allowed {
             Ok(())
@@ -55,6 +120,7 @@ struct SessionRow {
     full_name: String,
     email: String,
     role: String,
+    permissions: sqlx::types::Json<Permissions>,
     csrf_token: String,
     token_hash: String,
 }
@@ -71,7 +137,8 @@ impl FromRequestParts<AppState> for AuthUser {
 
         let row: Option<SessionRow> = sqlx::query_as(
             r#"
-            select u.id, u.full_name, u.email, u.role, s.csrf_token, s.token_hash
+            select u.id, u.full_name, u.email, u.role, u.permissions,
+                   s.csrf_token, s.token_hash
             from sessions s
             join users u on u.id = s.user_id
             where s.token_hash = $1 and s.expires_at > now() and u.active
@@ -89,6 +156,7 @@ impl FromRequestParts<AppState> for AuthUser {
             full_name: row.full_name,
             email: row.email,
             role,
+            permissions: row.permissions.0,
             csrf: row.csrf_token,
             token_hash: row.token_hash,
         })
@@ -219,6 +287,7 @@ struct LoginRow {
     password_hash: String,
     role: String,
     active: bool,
+    permissions: sqlx::types::Json<Permissions>,
 }
 
 pub async fn login_submit(
@@ -229,13 +298,14 @@ pub async fn login_submit(
     let settings = state.settings_snapshot().await;
     let email = form.email.trim().to_lowercase();
 
-    let row: Option<LoginRow> =
-        sqlx::query_as("select id, password_hash, role, active from users where email = $1")
-            .bind(&email)
-            .fetch_optional(&state.db)
-            .await
-            .ok()
-            .flatten();
+    let row: Option<LoginRow> = sqlx::query_as(
+        "select id, password_hash, role, active, permissions from users where email = $1",
+    )
+    .bind(&email)
+    .fetch_optional(&state.db)
+    .await
+    .ok()
+    .flatten();
 
     let render_error = |message: &str, email: &str| -> Response {
         let html = LoginTemplate {
@@ -261,6 +331,12 @@ pub async fn login_submit(
     let Some(role) = Role::parse(&row.role) else {
         return render_error("El usuario tiene un rol inválido.", &email);
     };
+    if !role.is_admin() && !row.permissions.0.has_any_access() {
+        return render_error(
+            "Tu usuario no tiene permisos asignados. Contacta al administrador.",
+            &email,
+        );
+    }
 
     match create_session(&state.db, row.id, state.cfg.session_hours, &headers).await {
         Ok((token, _csrf)) => {
@@ -275,7 +351,7 @@ pub async fn login_submit(
             .ok();
 
             let cookie = session_cookie(&token, state.cfg.session_hours, state.cfg.cookie_secure);
-            let mut response = Redirect::to(role.home()).into_response();
+            let mut response = Redirect::to(role.home(&row.permissions.0)).into_response();
             if let Ok(value) = HeaderValue::from_str(&cookie) {
                 response.headers_mut().append(header::SET_COOKIE, value);
             }
@@ -323,4 +399,51 @@ pub fn no_content() -> Response {
 #[allow(dead_code)]
 pub fn see_other(path: &str) -> Response {
     Redirect::to(path).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::AuthUser;
+    use crate::roles::{Permissions, Role};
+    use uuid::Uuid;
+
+    fn user(role: Role, permissions: Permissions) -> AuthUser {
+        AuthUser {
+            id: Uuid::nil(),
+            full_name: "Test".into(),
+            email: "test@example.com".into(),
+            role,
+            permissions,
+            csrf: String::new(),
+            token_hash: String::new(),
+        }
+    }
+
+    #[test]
+    fn requisition_only_user_cannot_access_other_modules() {
+        let cook = user(
+            Role::Cook,
+            Permissions {
+                create_requisitions: true,
+                ..Permissions::default()
+            },
+        );
+
+        assert!(cook.can_access_purchasing());
+        assert!(cook.can_create_requisitions());
+        assert!(!cook.can_view_kitchen());
+        assert!(!cook.can_view_pos());
+        assert!(!cook.can_view_dashboard());
+        assert_eq!(cook.home(), "/compras");
+    }
+
+    #[test]
+    fn administrators_keep_full_access_without_permission_flags() {
+        let admin = user(Role::Admin, Permissions::default());
+
+        assert!(admin.can_view_dashboard());
+        assert!(admin.can_view_kitchen());
+        assert!(admin.can_manage_users());
+        assert!(admin.can_approve_requisitions());
+    }
 }
