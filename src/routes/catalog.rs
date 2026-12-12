@@ -271,6 +271,7 @@ fn movement_label(kind: &str) -> String {
         "purchase" => "Compra",
         "sale" => "Venta",
         "adjustment" => "Ajuste",
+        "production" => "Producción",
         "waste" => "Merma",
         "return" => "Devolución",
         "initial" => "Inicial",
@@ -713,6 +714,8 @@ struct RecipeTemplate {
     margin: String,
     currency: String,
     is_prepared: bool,
+    finished_stock: String,
+    can_produce: bool,
 }
 
 struct RecipeItem {
@@ -745,12 +748,15 @@ pub async fn recipe_page(
         name: String,
         price: Decimal,
         product_type: String,
+        stock_quantity: Decimal,
     }
-    let product: Option<ProductRow> =
-        sqlx::query_as("select name, price, product_type from products where id = $1")
-            .bind(id)
-            .fetch_optional(&state.db)
-            .await?;
+    let product: Option<ProductRow> = sqlx::query_as(
+        "select p.name, p.price, p.product_type, coalesce(s.quantity, 0) as stock_quantity
+         from products p left join stocks s on s.product_id = p.id where p.id = $1",
+    )
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?;
     let Some(product) = product else {
         return Err(AppError::NotFound("el producto"));
     };
@@ -760,8 +766,8 @@ pub async fn recipe_page(
         ));
     }
 
-    let recipe: Option<(Uuid, Decimal, String)> = sqlx::query_as(
-        "select id, yield_quantity, coalesce(notes,'') from recipes where product_id = $1",
+    let recipe: Option<(Uuid, Decimal, String, bool)> = sqlx::query_as(
+        "select id, yield_quantity, coalesce(notes,''), active from recipes where product_id = $1",
     )
     .bind(id)
     .fetch_optional(&state.db)
@@ -771,10 +777,12 @@ pub async fn recipe_page(
     let mut yield_quantity = "1".to_string();
     let mut notes = String::new();
     let mut cost = Decimal::ZERO;
+    let mut recipe_active = false;
 
-    if let Some((recipe_id, recipe_yield, recipe_notes)) = &recipe {
+    if let Some((recipe_id, recipe_yield, recipe_notes, active)) = &recipe {
         yield_quantity = qty(*recipe_yield);
         notes = recipe_notes.clone();
+        recipe_active = *active;
 
         #[derive(sqlx::FromRow)]
         struct ItemRow {
@@ -820,6 +828,7 @@ pub async fn recipe_page(
     .await?;
 
     let margin = (product.price - cost).round_dp(2);
+    let can_produce = recipe_active && !items.is_empty();
 
     render(RecipeTemplate {
         base,
@@ -841,7 +850,37 @@ pub async fn recipe_page(
         margin: money(margin),
         currency: settings.currency_symbol,
         is_prepared: true,
+        finished_stock: qty(product.stock_quantity),
+        can_produce,
     })
+}
+
+#[derive(Deserialize)]
+pub struct ProductionForm {
+    #[serde(default)]
+    pub csrf: String,
+    #[serde(default)]
+    pub quantity: String,
+    #[serde(default)]
+    pub notes: String,
+}
+
+pub async fn produce_prepared(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<Uuid>,
+    Form(form): Form<ProductionForm>,
+) -> AppResult<Response> {
+    user.require(user.can_manage_stock())?;
+    user.check_csrf(&form.csrf)?;
+    let quantity = parse_decimal(&form.quantity).map_err(AppError::bad)?;
+    crate::services::stock::produce_prepared(&state.db, id, quantity, &form.notes, &user).await?;
+
+    Ok(ok_redirect(
+        &format!("/inventario/productos/{id}/receta"),
+        "Producción registrada; ingredientes descontados y stock terminado actualizado.",
+    )
+    .into_response())
 }
 
 #[derive(Deserialize)]

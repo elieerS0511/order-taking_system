@@ -24,7 +24,7 @@ Reglas clave:
 
 - Confirmar una comanda ocupa la mesa; al entregar queda **en espera**; solo el pago la libera.
 - Una comanda confirmada no se edita en silencio: cada modificación sube la versión, deja la etiqueta `MODIFICADA` y cocina ve **+ agregado / − quitado**.
-- Los productos **preparados** descuentan ingredientes según su receta al confirmar la comanda.
+- Los productos **preparados** se venden desde el inventario de unidades terminadas. Registrar producción descuenta los ingredientes de la receta y aumenta el stock terminado.
 - Los platos ya preparados no se vuelven a preparar al modificar la comanda.
 
 ## Requisitos

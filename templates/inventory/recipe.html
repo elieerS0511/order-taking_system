@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 {% block title %}Receta · {{ product_name }}{% endblock %}
 {% block page_title %}Receta de {{ product_name }}{% endblock %}
-{% block page_subtitle %}Ingredientes que se descuentan por cada unidad vendida{% endblock %}
+{% block page_subtitle %}Ingredientes por lote y existencias del producto terminado{% endblock %}
 
 {% block actions %}
 <a href="/inventario/productos/{{ product_id }}" class="btn btn-secondary btn-sm">
@@ -12,6 +12,25 @@
 {% block content %}
 <div class="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
   <div class="space-y-5">
+    {% if can_produce %}
+    <section class="card card-pad">
+      <h2 class="card-title">Producir lote</h2>
+      <p class="card-sub mt-1">Stock terminado actual: <strong>{{ finished_stock }}</strong>. Producir descuenta ingredientes según el rendimiento y suma unidades terminadas.</p>
+      <form method="post" action="/inventario/productos/{{ product_id }}/producir" class="mt-4 space-y-3">
+        <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+        <div>
+          <label class="label" for="production_quantity">Unidades terminadas</label>
+          <input class="input" id="production_quantity" name="quantity" inputmode="decimal" placeholder="Cantidad a producir" required>
+        </div>
+        <div>
+          <label class="label" for="production_notes">Nota de producción</label>
+          <input class="input" id="production_notes" name="notes" maxlength="500" placeholder="Opcional">
+        </div>
+        <button type="submit" class="btn btn-primary w-full">Registrar producción</button>
+      </form>
+    </section>
+    {% endif %}
+
     <section class="card card-pad">
       <form method="post" action="/inventario/productos/{{ product_id }}/receta" class="grid gap-3 sm:grid-cols-[160px_1fr_auto] sm:items-end">
         <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">

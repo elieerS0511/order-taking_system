@@ -56,6 +56,10 @@ pub fn router(state: AppState) -> axum::Router {
             get(catalog::recipe_page).post(catalog::recipe_save),
         )
         .route(
+            "/inventario/productos/{id}/producir",
+            post(catalog::produce_prepared),
+        )
+        .route(
             "/inventario/productos/{id}/receta/items",
             post(catalog::recipe_add_item),
         )
