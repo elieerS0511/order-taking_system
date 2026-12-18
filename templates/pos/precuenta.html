@@ -34,8 +34,7 @@
     <div class="flex justify-between"><span>Comanda</span><span>#{{ order_number }}</span></div>
     <div class="flex justify-between"><span>Mesa</span><span>{{ table_label }}</span></div>
     <div class="flex justify-between"><span>Cliente</span><span class="max-w-[60%] truncate text-right">{{ customer }}</span></div>
-    {% if !document.is_empty() %}<div class="flex justify-between"><span>Documento</span><span>{{ document }}</span></div>{% endif %}
-    <div class="flex justify-between"><span>Comensales</span><span>{{ guests }}</span></div>
+    {% if !document.is_empty() %}    <div class="flex justify-between"><span>Documento</span><span>{{ document }}</span></div>{% endif %}
     <div class="flex justify-between"><span>Fecha</span><span>{{ created_at }}</span></div>
     {% if !cashier.is_empty() %}<div class="flex justify-between"><span>Atendido por</span><span>{{ cashier }}</span></div>{% endif %}
   </div>

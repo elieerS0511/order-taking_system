@@ -23,7 +23,7 @@
         action="{% if is_edit %}/comandas/{{ order_id }}/editar{% else %}/mesas/{{ table_id }}/comanda{% endif %}"
         hx-post="{% if is_edit %}/comandas/{{ order_id }}/editar?modal=1{% else %}/mesas/{{ table_id }}/comanda?modal=1{% endif %}"
         hx-target="body" hx-swap="none"
-        id="pos-form">
+        id="pos-form" novalidate>
     <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
     <input type="hidden" name="items" id="items-input">
     <input type="hidden" name="remove" id="remove-input">
@@ -36,7 +36,7 @@
           <p class="card-sub">Solo el supervisor y el administrador ven estos datos.</p>
         </div>
       </div>
-      <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <label class="label" for="first_name">Nombre *</label>
           <input class="input" id="first_name" name="first_name" value="{{ first_name }}" required {% if is_edit %}readonly{% endif %}>
@@ -46,8 +46,17 @@
           <input class="input" id="last_name" name="last_name" value="{{ last_name }}" required {% if is_edit %}readonly{% endif %}>
         </div>
         <div>
+          <label class="label" for="document_type">Tipo de documento (obligatorio con documento)</label>
+          <select class="select" id="document_type" name="document_type" {% if is_edit %}disabled{% endif %}>
+            <option value="">Seleccionar</option>
+            <option value="V" {% if document_type == "V" %}selected{% endif %}>Venezolano (V)</option>
+            <option value="E" {% if document_type == "E" %}selected{% endif %}>Extranjero (E)</option>
+            <option value="J" {% if document_type == "J" %}selected{% endif %}>Jurídico (J)</option>
+          </select>
+        </div>
+        <div>
           <label class="label" for="document">Cédula / documento</label>
-          <input class="input" id="document" name="document" value="{{ document }}" placeholder="V-12345678" {% if is_edit %}readonly{% endif %}>
+          <input class="input" id="document" name="document" value="{{ document }}" placeholder="Número de documento" {% if is_edit %}readonly{% endif %}>
         </div>
         <div>
           <label class="label" for="guests">Comensales</label>
@@ -87,7 +96,7 @@
             El pedido está vacío.<br>Selecciona productos del catálogo.
           </div>
           <div class="border-t border-slate-200 p-4">
-            <div id="pos-error" class="mb-3 hidden rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"></div>
+            <div id="pos-error" class="mb-3 hidden rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700" role="alert" aria-live="assertive"></div>
             <div class="mb-3 flex items-center justify-between gap-3">
               <span class="text-sm font-semibold text-slate-600">Total</span>
               <span class="text-2xl font-black text-slate-900">{{ currency }}<span id="cart-total">0.00</span></span>

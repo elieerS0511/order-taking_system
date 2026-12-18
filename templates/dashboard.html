@@ -110,17 +110,39 @@
       {% endif %}
     </section>
 
-    <section class="card card-pad">
-      <h2 class="card-title">Accesos rápidos</h2>
-      <div class="mt-4 grid grid-cols-2 gap-2">
-        {% if base.nav.can_pos %}<a href="/tablero" class="btn btn-secondary btn-sm justify-start">Tablero</a>{% endif %}
-        <a href="/cocina" class="btn btn-secondary btn-sm justify-start">Cocina</a>
-        {% if base.nav.can_manage_payments %}<a href="/caja" class="btn btn-secondary btn-sm justify-start">Caja</a>{% endif %}
-        {% if base.nav.can_manage_catalog %}<a href="/inventario" class="btn btn-secondary btn-sm justify-start">Inventario</a>{% endif %}
-        <a href="/compras" class="btn btn-secondary btn-sm justify-start">Compras</a>
-        {% if base.nav.can_manage_users %}<a href="/usuarios" class="btn btn-secondary btn-sm justify-start">Usuarios</a>{% endif %}
+    {% if can_approve_requisitions %}
+    <section class="card">
+      <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        <div>
+          <h2 class="card-title">Solicitudes de cocina</h2>
+          <p class="card-sub">{{ pending_requisitions }} requisiciones pendientes de revisión</p>
+        </div>
+        <a href="/compras" class="text-sm font-semibold text-amber-600 hover:text-amber-700">Ver todas →</a>
       </div>
+      {% if requisitions.is_empty() %}
+      <p class="px-5 py-8 text-center text-sm text-slate-500">No hay solicitudes pendientes de cocina.</p>
+      {% else %}
+      <ul class="divide-y divide-slate-100">
+        {% for requisition in requisitions %}
+        <li>
+          <a href="/compras/requisiciones/{{ requisition.id }}" class="block px-5 py-4 transition hover:bg-slate-50">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-semibold text-slate-900">Req. #{{ requisition.number }}</span>
+              {% if requisition.priority == "urgent" %}<span class="badge badge-urgent">Urgente</span>{% endif %}
+              <span class="badge badge-pending">Pendiente</span>
+            </div>
+            <p class="mt-1 text-xs text-slate-500">{{ requisition.requested_by }} · {{ requisition.created_at }}</p>
+            <p class="mt-2 text-sm text-slate-700">{{ requisition.items }}</p>
+            {% if !requisition.notes.is_empty() %}
+            <p class="mt-1 text-xs text-slate-500">Motivo: {{ requisition.notes }}</p>
+            {% endif %}
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
     </section>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

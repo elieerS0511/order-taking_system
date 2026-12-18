@@ -3,14 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="light dark">
   <title>{% block title %}Panel{% endblock %} · {{ base.nav.restaurant }}</title>
+  <script>
+    try {
+      if (localStorage.getItem("comandera-theme") === "dark") {
+        document.documentElement.classList.add("dark");
+      }
+    } catch (error) {
+      console.warn("No se pudo leer la preferencia de tema.", error);
+    }
+  </script>
   <link rel="stylesheet" href="/static/css/app.css">
   <script src="/static/js/htmx.min.js" defer></script>
   <script src="/static/js/app.js" defer></script>
   {% block head %}{% endblock %}
 </head>
-<body>
+<body style="--accent-color: {{ base.nav.accent_color }}; --accent-foreground: {{ base.nav.accent_foreground }};">
 <svg xmlns="http://www.w3.org/2000/svg" class="hidden" aria-hidden="true">
   <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10.5 9-7 9 7V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
   <symbol id="i-table" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18M4 9v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9M6 13v8M18 13v8M3 9l2-5h14l2 5"/></symbol>
@@ -39,10 +48,14 @@
 <div class="flex min-h-screen">
   <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col bg-slate-900 text-slate-100 transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0">
     <div class="flex items-center gap-3 border-b border-white/10 px-5 py-5">
-      <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-400 text-lg font-black text-slate-950">C</div>
+      {% if base.nav.has_restaurant_logo %}
+      <img src="/restaurant-logo" alt="" class="h-10 w-10 shrink-0 rounded-xl object-cover">
+      {% else %}
+      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-lg font-black text-slate-950">{{ base.nav.restaurant_initial }}</div>
+      {% endif %}
       <div class="min-w-0">
-        <p class="truncate text-sm font-bold uppercase tracking-widest text-amber-400">Comandera</p>
-        <p class="truncate text-sm text-slate-300">{{ base.nav.restaurant }}</p>
+        <p class="truncate text-sm font-bold text-white">{{ base.nav.restaurant }}</p>
+        <p class="truncate text-xs uppercase tracking-widest text-amber-400">Comandera</p>
       </div>
       <button type="button" class="ml-auto rounded-lg p-1.5 text-slate-400 hover:bg-white/10 lg:hidden" data-sidebar-toggle aria-label="Cerrar menú">
         <svg class="h-5 w-5"><use href="#i-x"/></svg>
@@ -137,6 +150,9 @@
         <p class="truncate text-xs text-slate-500">{% block page_subtitle %}{{ base.nav.restaurant }}{% endblock %}</p>
       </div>
       <div class="flex items-center gap-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-theme-toggle aria-label="Cambiar tema" aria-pressed="false">
+          <span data-theme-label>Modo oscuro</span>
+        </button>
         {% block actions %}{% endblock %}
       </div>
     </header>

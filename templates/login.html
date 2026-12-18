@@ -4,9 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ingresar · {{ restaurant }}</title>
+  <script>
+    try {
+      if (localStorage.getItem("comandera-theme") === "dark") {
+        document.documentElement.classList.add("dark");
+      }
+    } catch (error) {
+      console.warn("No se pudo leer la preferencia de tema.", error);
+    }
+  </script>
   <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/app.js" defer></script>
 </head>
-<body class="min-h-screen bg-slate-950">
+<body class="min-h-screen bg-slate-950" style="--accent-color: {{ accent_color }}; --accent-foreground: {{ accent_foreground }};">
+<button type="button" class="btn btn-secondary btn-sm theme-toggle-corner" data-theme-toggle aria-label="Cambiar tema" aria-pressed="false">
+  <span data-theme-label>Modo oscuro</span>
+</button>
 <div class="grid min-h-screen lg:grid-cols-2">
   <div class="relative hidden overflow-hidden bg-slate-900 p-12 text-white lg:flex lg:flex-col lg:justify-between">
     <div class="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-amber-400/20 blur-3xl"></div>
@@ -38,7 +51,7 @@
     </div>
   </div>
 
-  <div class="flex items-center justify-center bg-slate-100 px-4 py-12">
+  <div class="login-surface flex items-center justify-center bg-slate-100 px-4 py-12">
     <div class="w-full max-w-md">
       <div class="mb-8 flex items-center gap-3 lg:hidden">
         <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-400 text-xl font-black text-slate-950">C</div>

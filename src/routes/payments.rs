@@ -457,6 +457,7 @@ pub async fn pay_page(
         table_number: i32,
         customer: String,
         document: String,
+        document_type: String,
         total: Decimal,
         status: String,
     }
@@ -466,6 +467,7 @@ pub async fn pay_page(
         select o.number, t.number as table_number,
                o.customer_first_name || ' ' || o.customer_last_name as customer,
                coalesce(o.customer_document,'') as document,
+               coalesce(o.customer_document_type,'') as document_type,
                o.total, o.status
         from orders o join dining_tables t on t.id = o.table_id
         where o.id = $1
@@ -518,7 +520,7 @@ pub async fn pay_page(
             order_number: order.number,
             table_number: order.table_number,
             customer: order.customer.clone(),
-            document: order.document.clone(),
+            document: crate::routes::pos::document_label(&order.document_type, &order.document),
             items: items.clone(),
             total: total.clone(),
             has_session,
@@ -533,7 +535,7 @@ pub async fn pay_page(
         order_number: order.number,
         table_number: order.table_number,
         customer: order.customer,
-        document: order.document,
+        document: crate::routes::pos::document_label(&order.document_type, &order.document),
         items,
         total,
         has_session,

@@ -26,6 +26,10 @@ pub struct Nav {
     pub role_label: &'static str,
     pub active: String,
     pub restaurant: String,
+    pub restaurant_initial: String,
+    pub has_restaurant_logo: bool,
+    pub accent_color: String,
+    pub accent_foreground: &'static str,
     pub currency: String,
     pub is_admin: bool,
     pub is_supervisor: bool,
@@ -59,6 +63,15 @@ impl Nav {
             role_label: role.label(),
             active: active.to_string(),
             restaurant: settings.restaurant_name.clone(),
+            restaurant_initial: settings
+                .restaurant_name
+                .chars()
+                .find(|character| character.is_alphanumeric())
+                .map(|character| character.to_uppercase().to_string())
+                .unwrap_or_else(|| "R".into()),
+            has_restaurant_logo: !settings.restaurant_logo.is_empty(),
+            accent_color: settings.accent_color.clone(),
+            accent_foreground: crate::state::accent_foreground(&settings.accent_color),
             currency: settings.currency_symbol.clone(),
             is_admin: role == Role::Admin,
             is_supervisor: role == Role::Supervisor,

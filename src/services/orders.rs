@@ -33,6 +33,7 @@ pub struct CreateOrderInput {
     pub first_name: String,
     pub last_name: String,
     pub document: String,
+    pub document_type: String,
     pub guests: i32,
     pub notes: String,
     pub items: Vec<NewItem>,
@@ -131,6 +132,28 @@ pub async fn create_order(
             "El número de comensales debe ser al menos 1.",
         ));
     }
+    let document = input.document.trim();
+    let document_type = input.document_type.trim();
+    if !document.is_empty() && !matches!(document_type, "V" | "E" | "J") {
+        return Err(AppError::bad(
+            "Selecciona si el documento es Venezolano (V), Extranjero (E) o Jurídico (J).",
+        ));
+    }
+    let document = if let Some(prefix) = ["V-", "E-", "J-"]
+        .iter()
+        .find(|prefix| document.starts_with(**prefix))
+    {
+        if prefix.trim_end_matches('-') != document_type {
+            return Err(AppError::bad(
+                "El prefijo del documento no coincide con el tipo seleccionado.",
+            ));
+        }
+        document[2..].trim()
+    } else {
+        document
+    };
+    let document = clean_notes(document);
+    let document_type = document.as_ref().map(|_| document_type.to_string());
 
     let mut tx = state.db.begin().await?;
     let strict = strict_stock_enabled(&mut tx).await?;
@@ -170,16 +193,17 @@ pub async fn create_order(
     let (order_id, order_number): (Uuid, i64) = sqlx::query_as(
         r#"
         insert into orders
-            (table_id, customer_first_name, customer_last_name, customer_document,
+            (table_id, customer_first_name, customer_last_name, customer_document, customer_document_type,
              guests, status, notes, total, created_by, confirmed_by, confirmed_at)
-        values ($1, $2, $3, $4, $5, 'confirmed', $6, $7, $8, $8, now())
+        values ($1, $2, $3, $4, $5, $6, 'confirmed', $7, $8, $9, $9, now())
         returning id, number
         "#,
     )
     .bind(input.table_id)
     .bind(first_name)
     .bind(last_name)
-    .bind(clean_notes(&input.document))
+    .bind(document)
+    .bind(document_type)
     .bind(input.guests)
     .bind(clean_notes(&input.notes))
     .bind(total)

@@ -125,7 +125,13 @@ pub fn router(state: AppState) -> axum::Router {
             "/usuarios/{id}",
             get(users::user_edit).post(users::user_update),
         )
-        .route("/ajustes", get(settings::index).post(settings::save))
+        .route(
+            "/ajustes",
+            get(settings::index)
+                .post(settings::save)
+                .layer(axum::extract::DefaultBodyLimit::max(2_200_000)),
+        )
+        .route("/restaurant-logo", get(settings::logo))
         .route("/auditoria", get(audit_log::index))
         .with_state(state)
 }

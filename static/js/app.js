@@ -12,7 +12,29 @@
     document.body.classList.toggle("overflow-hidden", open && window.innerWidth < 1024);
   }
 
+  function updateThemeButton(isDark) {
+    document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
+      button.setAttribute("aria-pressed", String(isDark));
+      const label = button.querySelector("[data-theme-label]");
+      if (label) label.textContent = isDark ? "Modo claro" : "Modo oscuro";
+    });
+  }
+
+  updateThemeButton(document.documentElement.classList.contains("dark"));
+
   document.addEventListener("click", function (event) {
+    const themeToggle = event.target.closest("[data-theme-toggle]");
+    if (themeToggle) {
+      const isDark = !document.documentElement.classList.contains("dark");
+      document.documentElement.classList.toggle("dark", isDark);
+      updateThemeButton(isDark);
+      try {
+        localStorage.setItem("comandera-theme", isDark ? "dark" : "light");
+      } catch (error) {
+        console.warn("No se pudo guardar la preferencia de tema.", error);
+      }
+      return;
+    }
     const target = event.target.closest("[data-sidebar-toggle]");
     if (target) {
       toggleSidebar();
@@ -55,6 +77,68 @@
       }
     });
   });
+
+  const logoInput = document.getElementById("restaurant_logo_file");
+  if (logoInput) {
+    const logoValue = document.getElementById("restaurant_logo");
+    const logoPreview = document.getElementById("restaurant-logo-preview");
+    const logoPlaceholder = document.getElementById("restaurant-logo-placeholder");
+    const logoError = document.getElementById("restaurant-logo-error");
+    const removeLogo = document.querySelector("[data-remove-restaurant-logo]");
+
+    logoInput.addEventListener("change", function () {
+      const file = logoInput.files && logoInput.files[0];
+      if (!file) return;
+      if (file.size > 512 * 1024) {
+        logoError.textContent = "El logo no puede superar los 512 KB.";
+        logoError.classList.remove("hidden");
+        logoInput.value = "";
+        return;
+      }
+      if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+        logoError.textContent = "Selecciona una imagen PNG, JPG o WebP.";
+        logoError.classList.remove("hidden");
+        logoInput.value = "";
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function () {
+        if (typeof reader.result !== "string") {
+          logoError.textContent = "No se pudo leer la imagen seleccionada.";
+          logoError.classList.remove("hidden");
+          return;
+        }
+        logoValue.value = reader.result;
+        logoPreview.src = reader.result;
+        logoPreview.classList.remove("hidden");
+        logoPlaceholder.classList.add("hidden");
+        if (removeLogo) removeLogo.checked = false;
+        logoError.textContent = "";
+        logoError.classList.add("hidden");
+      };
+      reader.onerror = function () {
+        logoError.textContent = "No se pudo leer la imagen seleccionada.";
+        logoError.classList.remove("hidden");
+      };
+      reader.readAsDataURL(file);
+    });
+
+    if (removeLogo) {
+      removeLogo.addEventListener("change", function () {
+        if (removeLogo.checked) {
+          logoPreview.classList.add("hidden");
+          logoPlaceholder.classList.remove("hidden");
+        } else if (logoPreview.src === window.location.href || !logoPreview.getAttribute("src")) {
+          logoPreview.classList.add("hidden");
+          logoPlaceholder.classList.remove("hidden");
+        } else {
+          logoPreview.classList.remove("hidden");
+          logoPlaceholder.classList.add("hidden");
+        }
+      });
+    }
+  }
 
   // Filtro de tablas/listas: input[data-filter-input] + filas[data-filter-row]
   document.querySelectorAll("[data-filter-input]").forEach(function (input) {
