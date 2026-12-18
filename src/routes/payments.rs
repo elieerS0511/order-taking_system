@@ -1,8 +1,8 @@
 use askama::Template;
 use axum::{
     Form,
-    extract::{Path, State},
-    http::Uri,
+    extract::{Path, Query, State},
+    http::{HeaderMap, Uri},
     response::{Html, IntoResponse, Redirect, Response},
 };
 use rust_decimal::Decimal;
@@ -16,7 +16,7 @@ use crate::{
     format::{money, parse_decimal, qty},
     services::cash,
     state::AppState,
-    web::{PageBase, base, ok_redirect, query_map, render},
+    web::{PageBase, base, hx_redirect, is_hx, ok_redirect, query_map, render},
 };
 
 fn method_label(method: &str) -> &'static str {
@@ -384,6 +384,16 @@ pub async fn payment_detail(
 // ---------------------------------------------------------------------------
 // Cobro de comanda
 // ---------------------------------------------------------------------------
+#[derive(Deserialize, Default)]
+pub struct ModalQuery {
+    #[serde(default)]
+    pub modal: Option<String>,
+}
+
+fn wants_modal(query: &ModalQuery, headers: &HeaderMap) -> bool {
+    query.modal.as_deref() == Some("1") || is_hx(headers)
+}
+
 #[derive(Template)]
 #[template(path = "payments/pay.html")]
 struct PayTemplate {
@@ -400,11 +410,29 @@ struct PayTemplate {
     currency: String,
 }
 
+#[derive(Template)]
+#[template(path = "payments/pay_modal.html")]
+struct PayModalTemplate {
+    base: PageBase,
+    order_id: String,
+    order_number: i64,
+    table_number: i32,
+    customer: String,
+    document: String,
+    items: Vec<PayItem>,
+    total: String,
+    has_session: bool,
+    methods: Vec<MethodOption>,
+    currency: String,
+}
+
+#[derive(Clone)]
 struct MethodOption {
     value: String,
     label: String,
 }
 
+#[derive(Clone)]
 struct PayItem {
     name: String,
     quantity: String,
@@ -415,6 +443,8 @@ pub async fn pay_page(
     State(state): State<AppState>,
     user: AuthUser,
     Path(id): Path<Uuid>,
+    Query(query): Query<ModalQuery>,
+    headers: HeaderMap,
     uri: Uri,
 ) -> AppResult<Html<String>> {
     user.require(user.can_manage_payments())?;
@@ -463,6 +493,39 @@ pub async fn pay_page(
     .await?;
 
     let session = cash::current_session(&state.db).await?;
+    let methods = vec![
+        MethodOption { value: "cash".into(), label: "Efectivo".into() },
+        MethodOption { value: "card".into(), label: "Tarjeta".into() },
+        MethodOption { value: "transfer".into(), label: "Transferencia".into() },
+        MethodOption { value: "mobile_payment".into(), label: "Pago móvil".into() },
+        MethodOption { value: "other".into(), label: "Otro".into() },
+    ];
+    let items: Vec<PayItem> = items
+        .into_iter()
+        .map(|(name, quantity, line_total)| PayItem {
+            name,
+            quantity: qty(quantity),
+            line_total: money(line_total),
+        })
+        .collect();
+    let total = money(order.total);
+    let has_session = session.is_some();
+
+    if wants_modal(&query, &headers) {
+        return render(PayModalTemplate {
+            base,
+            order_id: id.to_string(),
+            order_number: order.number,
+            table_number: order.table_number,
+            customer: order.customer.clone(),
+            document: order.document.clone(),
+            items: items.clone(),
+            total: total.clone(),
+            has_session,
+            methods: methods.clone(),
+            currency: settings.currency_symbol.clone(),
+        });
+    }
 
     render(PayTemplate {
         base,
@@ -471,38 +534,10 @@ pub async fn pay_page(
         table_number: order.table_number,
         customer: order.customer,
         document: order.document,
-        items: items
-            .into_iter()
-            .map(|(name, quantity, line_total)| PayItem {
-                name,
-                quantity: qty(quantity),
-                line_total: money(line_total),
-            })
-            .collect(),
-        total: money(order.total),
-        has_session: session.is_some(),
-        methods: vec![
-            MethodOption {
-                value: "cash".into(),
-                label: "Efectivo".into(),
-            },
-            MethodOption {
-                value: "card".into(),
-                label: "Tarjeta".into(),
-            },
-            MethodOption {
-                value: "transfer".into(),
-                label: "Transferencia".into(),
-            },
-            MethodOption {
-                value: "mobile_payment".into(),
-                label: "Pago móvil".into(),
-            },
-            MethodOption {
-                value: "other".into(),
-                label: "Otro".into(),
-            },
-        ],
+        items,
+        total,
+        has_session,
+        methods,
         currency: settings.currency_symbol,
     })
 }
@@ -521,6 +556,8 @@ pub async fn pay_submit(
     State(state): State<AppState>,
     user: AuthUser,
     Path(id): Path<Uuid>,
+    Query(query): Query<ModalQuery>,
+    headers: HeaderMap,
     Form(form): Form<PayForm>,
 ) -> AppResult<Response> {
     user.require(user.can_manage_payments())?;
@@ -536,6 +573,9 @@ pub async fn pay_submit(
     )
     .await;
 
+    if wants_modal(&query, &headers) {
+        return Ok(hx_redirect("/tablero?ok=Pago+registrado.+Mesa+liberada."));
+    }
     Ok(Redirect::to(&format!(
         "/comandas/{id}?ok={}",
         urlencode("Pago registrado. Mesa liberada.")

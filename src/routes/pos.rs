@@ -1,8 +1,8 @@
 use askama::Template;
 use axum::{
     Form,
-    extract::{Path, State},
-    http::Uri,
+    extract::{Path, Query, State},
+    http::{HeaderMap, Uri},
     response::{Html, IntoResponse, Response},
 };
 use rust_decimal::Decimal;
@@ -15,7 +15,7 @@ use crate::{
     format::{money, qty},
     services::orders::{self, CreateOrderInput, ModifyItem, ModifyOrderInput, NewItem},
     state::AppState,
-    web::{PageBase, base, err_redirect, ok_redirect, render},
+    web::{PageBase, base, err_redirect, hx_redirect, is_hx, ok_redirect, render},
 };
 
 fn checked(value: &Option<String>) -> bool {
@@ -71,16 +71,26 @@ struct BoardRow {
     is_modified: bool,
 }
 
-pub async fn board(
-    State(state): State<AppState>,
-    user: AuthUser,
-    uri: Uri,
-) -> AppResult<Html<String>> {
-    user.require(user.can_view_pos())?;
-    let settings = state.settings_snapshot().await;
-    let base = base(&user, &settings, "tablero", &uri);
 
-    let rows: Vec<BoardRow> = sqlx::query_as(
+#[derive(Template)]
+#[template(path = "pos/board_fragment.html")]
+struct BoardFragmentTemplate {
+    tables: Vec<TableCard>,
+    currency: String,
+}
+
+#[derive(Deserialize, Default)]
+pub struct ModalQuery {
+    #[serde(default)]
+    pub modal: Option<String>,
+}
+
+fn wants_modal(query: &ModalQuery, headers: &HeaderMap) -> bool {
+    query.modal.as_deref() == Some("1") || is_hx(headers)
+}
+
+async fn board_rows(db: &sqlx::PgPool) -> sqlx::Result<Vec<BoardRow>> {
+    sqlx::query_as(
         r#"
         select t.id, t.number, coalesce(t.label, '') as label,
                coalesce(t.zone, 'Salón') as zone, t.capacity,
@@ -101,11 +111,13 @@ pub async fn board(
         order by t.number
         "#,
     )
-    .fetch_all(&state.db)
-    .await?;
+    .fetch_all(db)
+    .await
+}
 
+fn build_table_cards(rows: Vec<BoardRow>) -> (Vec<TableCard>, i64, i64, i64, i64) {
     let mut tables = Vec::with_capacity(rows.len());
-    let (mut occupied, mut waiting, mut free, mut to_pay) = (0, 0, 0, 0);
+    let (mut occupied, mut waiting, mut free, mut to_pay) = (0i64, 0i64, 0i64, 0i64);
     for row in rows {
         let status = match row.order_status.as_deref() {
             None => {
@@ -150,7 +162,19 @@ pub async fn board(
             is_modified: row.is_modified,
         });
     }
+    (tables, occupied, waiting, free, to_pay)
+}
+pub async fn board(
+    State(state): State<AppState>,
+    user: AuthUser,
+    uri: Uri,
+) -> AppResult<Html<String>> {
+    user.require(user.can_view_pos())?;
+    let settings = state.settings_snapshot().await;
+    let base = base(&user, &settings, "tablero", &uri);
 
+    let rows = board_rows(&state.db).await?;
+    let (tables, occupied, waiting, free, to_pay) = build_table_cards(rows);
     let total = tables.len() as i64;
     render(BoardTemplate {
         base,
@@ -160,6 +184,20 @@ pub async fn board(
         waiting,
         free,
         to_pay,
+        currency: settings.currency_symbol,
+    })
+}
+
+pub async fn board_fragment(
+    State(state): State<AppState>,
+    user: AuthUser,
+) -> AppResult<Html<String>> {
+    user.require(user.can_view_pos())?;
+    let settings = state.settings_snapshot().await;
+    let rows = board_rows(&state.db).await?;
+    let (tables, _, _, _, _) = build_table_cards(rows);
+    render(BoardFragmentTemplate {
+        tables,
         currency: settings.currency_symbol,
     })
 }
@@ -491,10 +529,33 @@ fn catalog_json(products: &[CatalogProduct]) -> String {
         .replace('<', "\\u003c")
 }
 
+#[derive(Template)]
+#[template(path = "pos/wizard_modal.html")]
+struct WizardModalTemplate {
+    base: PageBase,
+    is_edit: bool,
+    table_id: String,
+    order_id: String,
+    table_number: i32,
+    table_label: String,
+    order_number: String,
+    first_name: String,
+    last_name: String,
+    document: String,
+    guests: i32,
+    notes: String,
+    catalog_json: String,
+    initial_cart_json: String,
+    order_version: i32,
+    currency: String,
+}
+
 pub async fn wizard_new(
     State(state): State<AppState>,
     user: AuthUser,
     Path(id): Path<Uuid>,
+    Query(query): Query<ModalQuery>,
+    headers: HeaderMap,
 ) -> AppResult<Html<String>> {
     user.require(user.can_create_orders())?;
     let settings = state.settings_snapshot().await;
@@ -529,6 +590,27 @@ pub async fn wizard_new(
     }
 
     let (categories, products) = load_catalog(&state.db).await?;
+
+    if wants_modal(&query, &headers) {
+        return render(WizardModalTemplate {
+            base,
+            is_edit: false,
+            table_id: id.to_string(),
+            order_id: String::new(),
+            table_number: table.number,
+            table_label: if table.label.is_empty() { format!("Mesa {}", table.number) } else { table.label.clone() },
+            order_number: String::new(),
+            first_name: String::new(),
+            last_name: String::new(),
+            document: String::new(),
+            guests: 2,
+            notes: String::new(),
+            catalog_json: catalog_json(&products),
+            initial_cart_json: "[]".into(),
+            order_version: 0,
+            currency: settings.currency_symbol.clone(),
+        });
+    }
 
     render(WizardTemplate {
         base,
@@ -579,6 +661,8 @@ pub async fn create_order(
     State(state): State<AppState>,
     user: AuthUser,
     Path(id): Path<Uuid>,
+    Query(query): Query<ModalQuery>,
+    headers: HeaderMap,
     Form(form): Form<CreateOrderForm>,
 ) -> AppResult<Response> {
     user.require(user.can_create_orders())?;
@@ -601,6 +685,9 @@ pub async fn create_order(
     )
     .await?;
 
+    if wants_modal(&query, &headers) {
+        return Ok(hx_redirect(&format!("/tablero?ok=Comanda+confirmada+y+enviada+a+cocina.")));
+    }
     Ok(ok_redirect(
         &format!("/comandas/{order_id}"),
         "Comanda confirmada y enviada a cocina.",
@@ -612,6 +699,8 @@ pub async fn order_edit(
     State(state): State<AppState>,
     user: AuthUser,
     Path(id): Path<Uuid>,
+    Query(query): Query<ModalQuery>,
+    headers: HeaderMap,
 ) -> AppResult<Html<String>> {
     user.require(user.can_create_orders())?;
     let settings = state.settings_snapshot().await;
@@ -695,6 +784,28 @@ pub async fn order_edit(
         .replace('<', "\\u003c");
 
     let (categories, products) = load_catalog(&state.db).await?;
+    let table_label = if order.table_label.is_empty() { format!("Mesa {}", order.table_number) } else { order.table_label.clone() };
+
+    if wants_modal(&query, &headers) {
+        return render(WizardModalTemplate {
+            base,
+            is_edit: true,
+            table_id: order.table_id.to_string(),
+            order_id: id.to_string(),
+            table_number: order.table_number,
+            table_label: table_label.clone(),
+            order_number: order.number.to_string(),
+            first_name: order.first_name.clone(),
+            last_name: order.last_name.clone(),
+            document: order.document.clone(),
+            guests: order.guests,
+            notes: order.notes.clone(),
+            catalog_json: catalog_json(&products),
+            initial_cart_json: initial_json.clone(),
+            order_version: order.version,
+            currency: settings.currency_symbol.clone(),
+        });
+    }
 
     render(WizardTemplate {
         base,
@@ -702,7 +813,7 @@ pub async fn order_edit(
         table_id: order.table_id.to_string(),
         order_id: id.to_string(),
         table_number: order.table_number,
-        table_label: order.table_label,
+        table_label,
         order_number: order.number.to_string(),
         first_name: order.first_name,
         last_name: order.last_name,
@@ -733,6 +844,8 @@ pub async fn order_modify(
     State(state): State<AppState>,
     user: AuthUser,
     Path(id): Path<Uuid>,
+    Query(query): Query<ModalQuery>,
+    headers: HeaderMap,
     Form(form): Form<ModifyOrderForm>,
 ) -> AppResult<Response> {
     user.require(user.can_create_orders())?;
@@ -767,6 +880,9 @@ pub async fn order_modify(
     )
     .await?;
 
+    if wants_modal(&query, &headers) {
+        return Ok(hx_redirect(&format!("/tablero?ok=Comanda+modificada.+Cocina+recibira+la+etiqueta+MODIFICADA.")));
+    }
     Ok(ok_redirect(
         &format!("/comandas/{id}"),
         "Comanda modificada. Cocina recibirá la etiqueta MODIFICADA.",
@@ -786,6 +902,8 @@ pub async fn order_cancel(
     State(state): State<AppState>,
     user: AuthUser,
     Path(id): Path<Uuid>,
+    Query(query): Query<ModalQuery>,
+    headers: HeaderMap,
     Form(form): Form<CancelOrderForm>,
 ) -> AppResult<Response> {
     user.require(user.can_cancel_orders())?;
@@ -796,6 +914,9 @@ pub async fn order_cancel(
         form.reason.trim()
     };
     orders::cancel_order(&state, &user, id, reason).await?;
+    if wants_modal(&query, &headers) {
+        return Ok(hx_redirect("/tablero?ok=Comanda+cancelada+y+mesa+liberada."));
+    }
     Ok(ok_redirect("/tablero", "Comanda cancelada y mesa liberada.").into_response())
 }
 
@@ -860,6 +981,23 @@ struct ModRow {
     note: String,
     user: String,
     time: String,
+}
+
+#[derive(Template)]
+#[template(path = "pos/order_modal.html")]
+struct OrderModalTemplate {
+    base: PageBase,
+    order: OrderHeader,
+    items: Vec<DetailItem>,
+    modifications: Vec<ModRow>,
+    has_payment: bool,
+    payment_method: String,
+    payment_reference: String,
+    payment_cashier: String,
+    payment_time: String,
+    can_edit: bool,
+    can_pay: bool,
+    currency: String,
 }
 
 #[derive(sqlx::FromRow)]
@@ -965,6 +1103,8 @@ pub async fn order_detail(
     State(state): State<AppState>,
     user: AuthUser,
     Path(id): Path<Uuid>,
+    Query(query): Query<ModalQuery>,
+    headers: HeaderMap,
     uri: Uri,
 ) -> AppResult<Html<String>> {
     user.require(user.can_view_pos())?;
@@ -993,8 +1133,9 @@ pub async fn order_detail(
 
     let can_edit =
         user.can_create_orders() && order.status != "paid" && order.status != "cancelled";
+    let can_pay = user.can_manage_payments() && order.status != "paid" && order.status != "cancelled";
 
-    let items = items
+    let items: Vec<DetailItem> = items
         .into_iter()
         .map(|i| DetailItem {
             id: i.id.to_string(),
@@ -1009,7 +1150,7 @@ pub async fn order_detail(
         })
         .collect();
 
-    let modifications = mods
+    let modifications: Vec<ModRow> = mods
         .into_iter()
         .map(|m| ModRow {
             version: m.version,
@@ -1022,53 +1163,68 @@ pub async fn order_detail(
         })
         .collect();
 
+    let order_header = OrderHeader {
+        id: order.id.to_string(),
+        number: order.number,
+        table_number: order.table_number,
+        table_label: if order.table_label.is_empty() {
+            format!("Mesa {}", order.table_number)
+        } else {
+            order.table_label
+        },
+        customer: format!("{} {}", order.first_name, order.last_name),
+        document: order.document,
+        guests: order.guests,
+        notes: order.notes,
+        status: order.status.clone(),
+        total: money(order.total),
+        created_at: order.created_at,
+        created_by: order.created_by,
+        modified_at: order.modified_at,
+        is_modified: order.is_modified,
+        version: order.version,
+        pending: order.pending,
+        active_items: order.active_items,
+        ready_items: order.ready_items,
+    };
+
+    let has_payment = payment.is_some();
+    let payment_method = payment.as_ref().map(|p| p.method.clone()).unwrap_or_default();
+    let payment_reference = payment.as_ref().map(|p| p.reference.clone()).unwrap_or_default();
+    let payment_cashier = payment.as_ref().map(|p| p.cashier.clone()).unwrap_or_default();
+    let payment_time = payment.as_ref().map(|p| p.time.clone()).unwrap_or_default();
+    let currency = settings.currency_symbol.clone();
+
+    if wants_modal(&query, &headers) {
+        return render(OrderModalTemplate {
+            base,
+            order: order_header,
+            items,
+            modifications,
+            has_payment,
+            payment_method,
+            payment_reference,
+            payment_cashier,
+            payment_time,
+            can_edit,
+            can_pay,
+            currency,
+        });
+    }
+
     render(OrderTemplate {
         base,
-        order: OrderHeader {
-            id: order.id.to_string(),
-            number: order.number,
-            table_number: order.table_number,
-            table_label: if order.table_label.is_empty() {
-                format!("Mesa {}", order.table_number)
-            } else {
-                order.table_label
-            },
-            customer: format!("{} {}", order.first_name, order.last_name),
-            document: order.document,
-            guests: order.guests,
-            notes: order.notes,
-            status: order.status.clone(),
-            total: money(order.total),
-            created_at: order.created_at,
-            created_by: order.created_by,
-            modified_at: order.modified_at,
-            is_modified: order.is_modified,
-            version: order.version,
-            pending: order.pending,
-            active_items: order.active_items,
-            ready_items: order.ready_items,
-        },
+        order: order_header,
         items,
         modifications,
-        has_payment: payment.is_some(),
-        payment_method: payment
-            .as_ref()
-            .map(|p| p.method.clone())
-            .unwrap_or_default(),
-        payment_reference: payment
-            .as_ref()
-            .map(|p| p.reference.clone())
-            .unwrap_or_default(),
-        payment_cashier: payment
-            .as_ref()
-            .map(|p| p.cashier.clone())
-            .unwrap_or_default(),
-        payment_time: payment.as_ref().map(|p| p.time.clone()).unwrap_or_default(),
+        has_payment,
+        payment_method,
+        payment_reference,
+        payment_cashier,
+        payment_time,
         can_edit,
-        can_pay: user.can_manage_payments()
-            && order.status != "paid"
-            && order.status != "cancelled",
-        currency: settings.currency_symbol,
+        can_pay,
+        currency,
     })
 }
 

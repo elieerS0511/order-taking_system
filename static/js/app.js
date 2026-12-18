@@ -67,6 +67,119 @@
     });
   });
 
+  // Modal flotante (Propuesta B): carga contenido por HTMX o muestra un fragmento inline.
+  function closeModal(modal) {
+    if (!modal) return;
+    modal.classList.remove("open");
+    modal.style.display = "none";
+    modal.setAttribute("aria-hidden", "true");
+    if (!document.querySelector(".modal-backdrop.open")) {
+      document.body.classList.remove("overflow-hidden");
+    }
+    const body = modal.querySelector("[data-modal-body]");
+    if (body) body.innerHTML = '<div class="modal-loading">Cargando…</div>';
+  }
+
+  function openModalById(id) {
+    const clean = (id || "").replace(/^#/, "");
+    const modal = document.getElementById(clean);
+    if (!modal) return null;
+    modal.classList.add("open");
+    modal.style.display = "flex";
+    modal.setAttribute("aria-hidden", "false");
+    document.body.classList.add("overflow-hidden");
+    return modal;
+  }
+
+  function runInlineScripts(container) {
+    container.querySelectorAll("script").forEach(function (old) {
+      const s = document.createElement("script");
+      if (old.src) { s.src = old.src; } else { s.textContent = old.textContent; }
+      old.parentNode.replaceChild(s, old);
+    });
+  }
+
+  function loadModalUrl(modal, url) {
+    const body = modal.querySelector("[data-modal-body]");
+    if (!body) return;
+    body.innerHTML = '<div class="modal-loading">Cargando…</div>';
+    modal.dataset.mode = "fetch";
+    fetch(url, { headers: { "HX-Request": "true" }, credentials: "same-origin" })
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.text();
+      })
+      .then(function (html) {
+        // Si llegó una página completa (layout), navegar como fallback.
+        if (html.indexOf("<!doctype html>") !== -1 || html.indexOf("<html") !== -1) {
+          window.location.href = url.replace(/[?&]modal=1(&|$)/, "$1").replace(/[?&]$/, "");
+          return;
+        }
+        body.innerHTML = html;
+        runInlineScripts(body);
+        if (window.htmx && window.htmx.process) window.htmx.process(body);
+        if (window.ComanderaPOS && window.ComanderaPOS.init) window.ComanderaPOS.init();
+      })
+      .catch(function (err) {
+        console.error("Modal load failed", err);
+        body.innerHTML = '<div class="p-6 text-center text-sm text-rose-600">No se pudo cargar la comanda. <button type="button" class="underline mt-3 block mx-auto" data-modal-close>Cerrar</button></div>';
+      });
+  }
+
+  document.addEventListener("click", function (event) {
+    const openBtn = event.target.closest("[data-modal-open]");
+    if (openBtn) {
+      const id = openBtn.getAttribute("data-modal-open");
+      const modal = openModalById(id);
+      if (!modal) return; // sin modal: dejar navegación normal
+      event.preventDefault();
+      const url = openBtn.getAttribute("data-modal-url") || openBtn.getAttribute("href");
+      if (url) {
+        loadModalUrl(modal, url);
+      } else {
+        modal.dataset.mode = "inline";
+      }
+      return;
+    }
+    const closeBtn = event.target.closest("[data-modal-close]");
+    if (closeBtn) {
+      closeModal(closeBtn.closest(".modal-backdrop"));
+      return;
+    }
+    const backdrop = event.target.closest(".modal-backdrop");
+    if (backdrop && event.target === backdrop) {
+      closeModal(backdrop);
+    }
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape") return;
+    document.querySelectorAll(".modal-backdrop.open").forEach(function (m) { closeModal(m); });
+  });
+
+  // Tras un submit HTMX exitoso dentro del modal, refrescar tablero si aplica.
+  document.body.addEventListener("htmx:afterRequest", function (event) {
+    const detail = event.detail || {};
+    if (!detail.successful) return;
+    const elt = detail.elt;
+    if (!elt || !elt.closest) return;
+    const modal = elt.closest(".modal-backdrop");
+    if (!modal || elt.tagName !== "FORM") return;
+    const xhr = detail.xhr;
+    const hxRedirect = xhr && xhr.getResponseHeader("HX-Redirect");
+    const status = xhr ? xhr.status : 0;
+    if (hxRedirect || (status >= 200 && status < 400)) {
+      closeModal(modal);
+      const board = document.getElementById("board-grid");
+      if (board && window.htmx && window.htmx.ajax) {
+        window.htmx.ajax("GET", "/tablero/fragmento", { target: board, swap: "outerHTML" });
+      } else if (window.location.pathname === "/tablero") {
+        window.location.reload();
+      }
+    }
+  });
+
+
   // Persistencia del último filtro de categorías en el POS no es necesaria:
   // el estado vive en memoria durante la creación de la comanda.
   window.ComanderaUI = { toggleSidebar };

@@ -2,8 +2,11 @@
 (function () {
   "use strict";
 
+  function initPos() {
   const app = document.getElementById("pos-app");
-  if (!app) return;
+  if (!app || app.dataset.posReady === "1") return;
+  if (!app.dataset.catalog) return; // aún no cargado
+  app.dataset.posReady = "1";
 
   const catalog = JSON.parse(app.getAttribute("data-catalog") || "[]");
   const existing = JSON.parse(app.getAttribute("data-cart") || "[]");
@@ -341,4 +344,20 @@
   renderChips();
   renderProducts();
   renderCart();
+  }
+
+  window.ComanderaPOS = { init: initPos };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initPos);
+  } else {
+    initPos();
+  }
+  document.body.addEventListener("htmx:afterSwap", function (event) {
+    if (event.target && event.target.querySelector && event.target.querySelector("#pos-app")) {
+      // reset ready flag on newly swapped content
+      var app = event.target.querySelector("#pos-app");
+      if (app) app.dataset.posReady = "0";
+      initPos();
+    }
+  });
 })();

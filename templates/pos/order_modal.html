@@ -1,0 +1,212 @@
+<div class="space-y-4 sm:space-y-5">
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="text-lg font-bold text-slate-900 sm:text-xl">Comanda #{{ order.number }}</h2>
+        <span class="text-sm text-slate-500">{{ order.table_label }}</span>
+        {% if order.is_modified %}<span class="badge badge-to_pay">MODIFICADA</span>{% endif %}
+        {% if order.status == "confirmed" %}<span class="badge badge-confirmed">Confirmada</span>
+        {% else if order.status == "preparing" %}<span class="badge badge-preparing">En preparación</span>
+        {% else if order.status == "ready" %}<span class="badge badge-ready">Lista</span>
+        {% else if order.status == "served" %}<span class="badge badge-served">Servida</span>
+        {% else if order.status == "payment_pending" %}<span class="badge badge-payment_pending">Por cobrar</span>
+        {% else if order.status == "paid" %}<span class="badge badge-paid">Pagada</span>
+        {% else if order.status == "cancelled" %}<span class="badge badge-cancelled">Cancelada</span>
+        {% else %}<span class="badge badge-draft">{{ order.status }}</span>{% endif %}
+      </div>
+      <p class="mt-1 text-sm text-slate-500 break-words">
+        {{ order.customer }} · {{ order.guests }} comensales
+        {% if !order.document.is_empty() %} · {{ order.document }}{% endif %}
+        · {{ order.created_at }}
+      </p>
+    </div>
+    <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+      <a href="/comandas/{{ order.id }}/precuenta" class="btn btn-secondary btn-sm w-full justify-center sm:w-auto" target="_blank" rel="noopener">
+        <svg class="h-4 w-4 shrink-0"><use href="#i-print"/></svg> <span class="truncate">Precuenta</span>
+      </a>
+      {% if can_pay %}
+      <button type="button" class="btn btn-success btn-sm w-full justify-center sm:w-auto"
+              hx-get="/comandas/{{ order.id }}/pagar?modal=1" hx-target="#comandera-modal [data-modal-body]" hx-swap="innerHTML">
+        <svg class="h-4 w-4 shrink-0"><use href="#i-cash"/></svg> Cobrar
+      </button>
+      {% endif %}
+      {% if can_edit %}
+      <button type="button" class="btn btn-primary btn-sm w-full justify-center sm:w-auto"
+              hx-get="/comandas/{{ order.id }}/editar?modal=1" hx-target="#comandera-modal [data-modal-body]" hx-swap="innerHTML">
+        Modificar
+      </button>
+      {% endif %}
+      <a href="/comandas/{{ order.id }}" class="btn btn-ghost btn-sm w-full justify-center sm:w-auto" title="Abrir página completa">Abrir página</a>
+    </div>
+  </div>
+
+  <div class="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
+    <div class="space-y-5">
+      <section class="card card-pad">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+          <div class="min-w-0">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Cliente</p>
+            <p class="mt-1 text-lg font-bold text-slate-900 break-words">{{ order.customer }}</p>
+            <p class="mt-1 text-sm text-slate-500">
+              {{ order.table_label }} · {{ order.guests }} comensales
+            </p>
+          </div>
+          <div class="sm:text-right">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total</p>
+            <p class="text-2xl font-black text-slate-900 sm:text-3xl">{{ currency }}{{ order.total }}</p>
+          </div>
+        </div>
+
+        <dl class="mt-5 grid grid-cols-2 gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-4">
+          <div>
+            <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Versión</dt>
+            <dd class="mt-0.5 font-semibold text-slate-900">v{{ order.version }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Registrada por</dt>
+            <dd class="mt-0.5 text-slate-700">{{ order.created_by }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Por preparar</dt>
+            <dd class="mt-0.5 font-semibold text-slate-900">{{ order.pending }} líneas</dd>
+          </div>
+          <div>
+            <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Listas</dt>
+            <dd class="mt-0.5 font-semibold text-emerald-600">{{ order.ready_items }} / {{ order.active_items }}</dd>
+          </div>
+        </dl>
+
+        {% if !order.notes.is_empty() %}
+        <div class="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
+          <strong>Observaciones:</strong> {{ order.notes }}
+        </div>
+        {% endif %}
+        {% if !order.modified_at.is_empty() %}
+        <p class="mt-3 text-xs text-slate-500">Última modificación: {{ order.modified_at }}</p>
+        {% endif %}
+      </section>
+
+      <section class="card">
+        <div class="border-b border-slate-100 px-4 py-4 sm:px-5">
+          <h2 class="card-title">Pedido</h2>
+          <p class="card-sub">{{ items.len() }} líneas</p>
+        </div>
+
+        <!-- Mobile: lista compacta -->
+        <ul class="divide-y divide-slate-100 sm:hidden">
+          {% for item in items %}
+          <li class="px-4 py-3">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-medium text-slate-900 {% if item.status == "cancelled" %}line-through text-slate-400{% endif %}">{{ item.name }}</span>
+                  {% if item.is_new %}<span class="badge badge-to_pay">NUEVO</span>{% endif %}
+                </div>
+                <p class="mt-0.5 text-xs text-slate-500">{{ item.quantity }} × {{ currency }}{{ item.unit_price }}</p>
+                {% if !item.notes.is_empty() %}<p class="mt-1 text-xs text-amber-700">Nota: {{ item.notes }}</p>{% endif %}
+              </div>
+              <div class="shrink-0 text-right">
+                <p class="font-semibold text-slate-900">{{ currency }}{{ item.line_total }}</p>
+                <div class="mt-1">
+                  {% if item.status == "cancelled" %}<span class="badge badge-cancelled">Quitado</span>
+                  {% else if item.status == "ready" %}<span class="badge badge-ready">Listo</span>
+                  {% else if item.status == "preparing" %}<span class="badge badge-preparing">Preparando</span>
+                  {% else %}<span class="badge badge-pending">Pendiente</span>{% endif %}
+                </div>
+              </div>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+
+        <!-- Desktop: tabla -->
+        <div class="hidden overflow-x-auto sm:block">
+          <table class="table">
+            <thead>
+              <tr><th>Producto</th><th class="text-right">Cant.</th><th class="text-right">Precio</th><th class="text-right">Subtotal</th><th>Estado</th></tr>
+            </thead>
+            <tbody>
+              {% for item in items %}
+              <tr>
+                <td>
+                  <div class="flex items-center gap-2">
+                    <span class="{% if item.status == "cancelled" %}line-through text-slate-400{% endif %}">{{ item.name }}</span>
+                    {% if item.is_new %}<span class="badge badge-to_pay">NUEVO</span>{% endif %}
+                  </div>
+                  {% if !item.notes.is_empty() %}<p class="text-xs text-amber-700">Nota: {{ item.notes }}</p>{% endif %}
+                </td>
+                <td class="text-right whitespace-nowrap">{{ item.quantity }}</td>
+                <td class="text-right text-slate-500 whitespace-nowrap">{{ currency }}{{ item.unit_price }}</td>
+                <td class="text-right font-semibold whitespace-nowrap">{{ currency }}{{ item.line_total }}</td>
+                <td>
+                  {% if item.status == "cancelled" %}<span class="badge badge-cancelled">Quitado</span>
+                  {% else if item.status == "ready" %}<span class="badge badge-ready">Listo{% if !item.ready_at.is_empty() %} {{ item.ready_at }}{% endif %}</span>
+                  {% else if item.status == "preparing" %}<span class="badge badge-preparing">Preparando</span>
+                  {% else %}<span class="badge badge-pending">Pendiente</span>{% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {% if !modifications.is_empty() %}
+      <section class="card">
+        <div class="border-b border-slate-100 px-5 py-4">
+          <h2 class="card-title">Historial de cambios</h2>
+          <p class="card-sub">Trazabilidad de las modificaciones</p>
+        </div>
+        <ul class="divide-y divide-slate-100">
+          {% for m in modifications %}
+          <li class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
+            <div class="flex items-center gap-2">
+              {% if m.kind == "add" %}<span class="badge badge-ready">+ Agregado</span>
+              {% else if m.kind == "remove" %}<span class="badge badge-cancelled">− Quitado</span>
+              {% else %}<span class="badge badge-confirmed">{{ m.kind }}</span>{% endif %}
+              <span class="font-medium text-slate-800">{{ m.item_name }}</span>
+              {% if !m.quantity.is_empty() %}<span class="text-slate-500">× {{ m.quantity }}</span>{% endif %}
+            </div>
+            <span class="text-xs text-slate-500">v{{ m.version }} · {{ m.user }} · {{ m.time }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+    </div>
+
+    <div class="space-y-5">
+      {% if has_payment %}
+      <section class="card card-pad">
+        <h2 class="card-title">Pago registrado</h2>
+        <dl class="mt-4 space-y-3 text-sm">
+          <div class="flex justify-between gap-3"><dt class="text-slate-500">Método</dt><dd class="font-semibold">{{ payment_method }}</dd></div>
+          {% if !payment_reference.is_empty() %}<div class="flex justify-between gap-3"><dt class="text-slate-500">Referencia</dt><dd>{{ payment_reference }}</dd></div>{% endif %}
+          <div class="flex justify-between gap-3"><dt class="text-slate-500">Cajero</dt><dd>{{ payment_cashier }}</dd></div>
+          <div class="flex justify-between gap-3"><dt class="text-slate-500">Fecha</dt><dd>{{ payment_time }}</dd></div>
+        </dl>
+        <a href="/comandas/{{ order.id }}/precuenta" class="btn btn-secondary mt-5 w-full" target="_blank" rel="noopener">Ver comprobante</a>
+      </section>
+      {% else if can_pay %}
+      <section class="card card-pad">
+        <h2 class="card-title">Listo para cobrar</h2>
+        <p class="card-sub mt-1">Al confirmar el pago la mesa quedará libre automáticamente.</p>
+        <button type="button" class="btn btn-success btn-lg mt-4 w-full"
+                hx-get="/comandas/{{ order.id }}/pagar?modal=1" hx-target="#comandera-modal [data-modal-body]" hx-swap="innerHTML">
+          Cobrar {{ currency }}{{ order.total }}
+        </button>
+        <a href="/comandas/{{ order.id }}/precuenta" class="btn btn-secondary mt-2 w-full" target="_blank" rel="noopener">Imprimir precuenta</a>
+      </section>
+      {% endif %}
+
+      {% if can_edit && !has_payment %}
+      <form method="post" action="/comandas/{{ order.id }}/cancelar"
+            hx-post="/comandas/{{ order.id }}/cancelar?modal=1" hx-target="body" hx-swap="none"
+            data-confirm="¿Cancelar esta comanda? Se devolverá el stock de los ingredientes.">
+        <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">
+        <button type="submit" class="btn btn-secondary w-full text-rose-600">Cancelar comanda</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</div>

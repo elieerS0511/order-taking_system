@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use askama::Template;
 use axum::{
-    http::Uri,
+    http::{HeaderMap, Uri},
     response::{Html, Redirect},
 };
 use serde::Deserialize;
@@ -101,6 +101,10 @@ pub fn query_map(uri: &Uri) -> HashMap<String, String> {
         .unwrap_or_default()
 }
 
+pub fn is_hx(headers: &HeaderMap) -> bool {
+    headers.get("hx-request").is_some_and(|v| v == "true")
+}
+
 pub fn base(user: &AuthUser, settings: &Settings, active: &str, uri: &Uri) -> PageBase {
     PageBase {
         nav: Nav::new(user, settings, active),
@@ -125,6 +129,11 @@ pub fn ok_redirect(path: &str, message: &str) -> Redirect {
 
 pub fn err_redirect(path: &str, message: &str) -> Redirect {
     redirect_with(path, &[("error", message.to_string())])
+}
+
+pub fn hx_redirect(path: &str) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    ([(axum::http::header::HeaderName::from_static("hx-redirect"), path.to_string())], "").into_response()
 }
 
 #[derive(Debug, Deserialize)]

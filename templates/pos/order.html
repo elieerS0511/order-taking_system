@@ -159,28 +159,6 @@
     </section>
     {% endif %}
 
-    <section class="card card-pad">
-      <h2 class="card-title">Flujo de la mesa</h2>
-      <ol class="mt-4 space-y-3 text-sm">
-        <li class="flex gap-3">
-          <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">1</span>
-          <span class="text-slate-600">Comanda confirmada y enviada a cocina.</span>
-        </li>
-        <li class="flex gap-3">
-          <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-slate-600">2</span>
-          <span class="text-slate-600">Cocina marca líneas como listas.</span>
-        </li>
-        <li class="flex gap-3">
-          <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-slate-600">3</span>
-          <span class="text-slate-600">Se imprime la precuenta para el cliente.</span>
-        </li>
-        <li class="flex gap-3">
-          <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-slate-600">4</span>
-          <span class="text-slate-600">Se registra el pago y se libera la mesa.</span>
-        </li>
-      </ol>
-    </section>
-
     {% if can_edit && !has_payment %}
     <form method="post" action="/comandas/{{ order.id }}/cancelar" data-confirm="¿Cancelar esta comanda? Se devolverá el stock de los ingredientes.">
       <input type="hidden" name="csrf" value="{{ base.nav.csrf }}">

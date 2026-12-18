@@ -23,6 +23,7 @@ pub fn router(state: AppState) -> axum::Router {
         .route("/logout", post(crate::auth::logout))
         .route("/", get(dashboard::index))
         .route("/tablero", get(pos::board))
+        .route("/tablero/fragmento", get(pos::board_fragment))
         .route("/mesas", get(pos::tables_page).post(pos::create_table))
         .route("/mesas/{id}", post(pos::update_table))
         .route("/mesas/{id}/comanda/nueva", get(pos::wizard_new))
