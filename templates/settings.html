@@ -11,7 +11,42 @@
     <div>
       <label class="label" for="restaurant_name">Nombre del restaurante *</label>
       <input class="input" id="restaurant_name" name="restaurant_name" value="{{ restaurant_name }}" required maxlength="80">
-      <p class="mt-1 text-xs text-slate-500">Aparece en la barra lateral, la precuenta y los tickets.</p>
+      <p class="mt-1 text-xs text-slate-500">Aparece primero en el menú lateral, la precuenta y los tickets.</p>
+    </div>
+
+    <div>
+      <label class="label" for="accent_color">Color de acentuación</label>
+      <div class="flex items-center gap-3">
+        <input class="input accent-color-input" id="accent_color" name="accent_color" type="color" value="{{ accent_color }}">
+        <span class="text-sm text-slate-500">Personaliza el color principal de botones y elementos destacados.</span>
+      </div>
+    </div>
+
+    <div>
+      <label class="label" for="restaurant_logo_file">Logo del restaurante</label>
+      <div class="flex flex-wrap items-center gap-4">
+        <div class="restaurant-logo-frame">
+          {% if has_restaurant_logo %}
+          <img id="restaurant-logo-preview" src="/restaurant-logo" alt="Logo actual del restaurante" class="restaurant-logo-preview">
+          <span id="restaurant-logo-placeholder" class="hidden text-xs text-slate-500">Sin logo</span>
+          {% else %}
+          <img id="restaurant-logo-preview" src="" alt="Vista previa del logo" class="restaurant-logo-preview hidden">
+          <span id="restaurant-logo-placeholder" class="text-xs text-slate-500">Sin logo</span>
+          {% endif %}
+        </div>
+        <div class="min-w-0 flex-1">
+          <input class="input" id="restaurant_logo_file" type="file" accept="image/png,image/jpeg,image/webp">
+          <input id="restaurant_logo" name="restaurant_logo" type="hidden" value="">
+          <p class="mt-1 text-xs text-slate-500">PNG, JPG o WebP; máximo 512 KB.</p>
+          <p id="restaurant-logo-error" class="mt-1 hidden text-xs text-rose-600" role="alert"></p>
+          {% if has_restaurant_logo %}
+          <label class="mt-2 inline-flex items-center gap-2 text-sm text-slate-600">
+            <input type="checkbox" class="checkbox" name="remove_restaurant_logo" value="true" data-remove-restaurant-logo>
+            Quitar logo actual
+          </label>
+          {% endif %}
+        </div>
+      </div>
     </div>
 
     <div class="grid gap-3 sm:grid-cols-2">

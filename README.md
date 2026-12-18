@@ -11,7 +11,7 @@ Sistema web de comandas para restaurantes: salón, cocina, inventario con receta
 | **Inventario** | Productos simples, preparados (con receta) e ingredientes; stock, mínimos, movimientos y ajustes. |
 | **Caja y pagos** | Apertura/cierre de turno, cobros por método, historial y diferencia de caja. |
 | **Compras** | Requisiciones de cocina, aprobación/ rechazo por supervisor, registro de compras que suben stock y proveedores. |
-| **Sistema** | Usuarios con roles, ajustes del local y auditoría de acciones. |
+| **Sistema** | Usuarios con roles, ajustes del local (nombre, color de acento y logo), modo claro/oscuro y auditoría de acciones. |
 
 ## Roles
 

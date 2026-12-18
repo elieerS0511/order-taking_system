@@ -25,3 +25,173 @@
   .table-mobile{min-width:480px}
   .order-items-table .col-precio{display:none}
 }
+
+body {
+  --accent-color: #fbbf24;
+  --accent-foreground: #0b1120;
+  --color-amber-50: color-mix(in srgb, var(--accent-color) 8%, white);
+  --color-amber-100: color-mix(in srgb, var(--accent-color) 16%, white);
+  --color-amber-200: color-mix(in srgb, var(--accent-color) 32%, white);
+  --color-amber-300: color-mix(in srgb, var(--accent-color) 72%, white);
+  --color-amber-400: var(--accent-color);
+  --color-amber-500: var(--accent-color);
+  --color-amber-600: color-mix(in srgb, var(--accent-color) 85%, black);
+  --color-amber-700: color-mix(in srgb, var(--accent-color) 65%, black);
+  --color-amber-800: color-mix(in srgb, var(--accent-color) 50%, black);
+}
+
+body .bg-amber-400,
+body .bg-amber-500,
+body .sidebar-link-active,
+body .btn-primary {
+  color: var(--accent-foreground);
+}
+
+.accent-color-input {
+  height: 2.75rem;
+  max-width: 3.5rem;
+  padding: 0.25rem;
+  cursor: pointer;
+}
+
+.restaurant-logo-frame {
+  display: flex;
+  width: 4rem;
+  height: 4rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  background: #f8fafc;
+}
+
+.restaurant-logo-preview {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.theme-toggle-corner {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 10;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+html.dark body {
+  background-color: #0f172a;
+  color: #e2e8f0;
+}
+
+html.dark header {
+  --color-white: #1e293b;
+  --color-slate-50: #334155;
+  --color-slate-100: #334155;
+  --color-slate-200: #475569;
+  --color-slate-300: #64748b;
+  --color-slate-600: #cbd5e1;
+  --color-slate-700: #e2e8f0;
+  --color-slate-900: #f8fafc;
+  background-color: rgb(15 23 42 / 92%);
+  border-color: #334155;
+}
+
+html.dark body > [data-theme-toggle] {
+  background: #1e293b;
+  border-color: #475569;
+  color: #e2e8f0;
+}
+
+html.dark body > [data-theme-toggle]:hover {
+  background: #334155;
+}
+
+html.dark .restaurant-logo-frame {
+  border-color: #475569;
+  background: #1e293b;
+}
+
+html.dark main,
+html.dark .login-surface,
+html.dark body.error-surface {
+  --color-white: #1e293b;
+  --color-slate-50: #1e293b;
+  --color-slate-100: #334155;
+  --color-slate-200: #334155;
+  --color-slate-300: #475569;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #94a3b8;
+  --color-slate-600: #cbd5e1;
+  --color-slate-700: #e2e8f0;
+  --color-slate-800: #f1f5f9;
+  --color-slate-900: #f8fafc;
+  --color-slate-950: #f8fafc;
+  --color-emerald-50: #064e3b;
+  --color-emerald-100: #065f46;
+  --color-emerald-200: #047857;
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-800: #a7f3d0;
+  --color-rose-50: #4c0519;
+  --color-rose-100: #881337;
+  --color-rose-200: #9f1239;
+  --color-rose-600: #fb7185;
+  --color-rose-700: #fda4af;
+  --color-rose-800: #fecdd3;
+  --color-sky-50: #082f49;
+  --color-sky-100: #0c4a6e;
+  --color-sky-200: #075985;
+  --color-sky-700: #7dd3fc;
+  background-color: #0f172a;
+}
+
+html.dark main input,
+html.dark main select,
+html.dark main textarea {
+  color-scheme: dark;
+}
+
+html.dark .modal-panel {
+  background: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+html.dark .modal-header {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+html.dark .modal-title {
+  color: #f8fafc;
+}
+
+html.dark .modal-subtitle,
+html.dark .modal-loading {
+  color: #94a3b8;
+}
+
+html.dark .modal-close {
+  background: #334155;
+  border-color: #475569;
+  color: #cbd5e1;
+}
+
+html.dark .modal-close:hover {
+  background: #475569;
+  color: #f8fafc;
+}
+
+@media print {
+  html.dark body,
+  html.dark main,
+  html.dark .ticket-paper {
+    background: #fff !important;
+    color: #0f172a !important;
+  }
+}

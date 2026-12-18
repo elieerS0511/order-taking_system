@@ -24,6 +24,8 @@ struct DashboardTemplate {
     kitchen_pending: i64,
     recent_orders: Vec<RecentOrder>,
     low_stock_items: Vec<LowStockItem>,
+    requisitions: Vec<PendingRequisition>,
+    can_approve_requisitions: bool,
     today: String,
 }
 
@@ -43,6 +45,16 @@ struct LowStockItem {
     quantity: String,
     min_quantity: String,
     unit: String,
+}
+
+struct PendingRequisition {
+    id: String,
+    number: i64,
+    requested_by: String,
+    created_at: String,
+    priority: String,
+    notes: String,
+    items: String,
 }
 
 #[derive(sqlx::FromRow)]
@@ -75,6 +87,17 @@ struct LowStockRow {
     quantity: Decimal,
     min_quantity: Decimal,
     unit: String,
+}
+
+#[derive(sqlx::FromRow)]
+struct PendingRequisitionRow {
+    id: uuid::Uuid,
+    number: i64,
+    requested_by: String,
+    created_at: String,
+    priority: String,
+    notes: String,
+    items: String,
 }
 
 pub async fn index(
@@ -139,6 +162,50 @@ pub async fn index(
     .fetch_all(&state.db)
     .await?;
 
+    let can_approve_requisitions = user.can_approve_requisitions();
+    let requisitions: Vec<PendingRequisition> = if can_approve_requisitions {
+        sqlx::query_as::<_, PendingRequisitionRow>(
+            r#"
+            select r.id, r.number,
+                   coalesce(u.full_name, '—') as requested_by,
+                   to_char(r.created_at, 'DD/MM/YYYY HH24:MI') as created_at,
+                   r.priority, coalesce(r.notes, '') as notes,
+                   coalesce(
+                       string_agg(
+                           ri.product_name || ' · ' ||
+                           trim(trailing '.' from trim(trailing '0' from
+                               to_char(ri.quantity, 'FM999999999999990.999')
+                           )) || ' ' || ri.unit,
+                           ', ' order by ri.product_name
+                       ),
+                       'Sin insumos'
+                   ) as items
+            from requisitions r
+            left join users u on u.id = r.requested_by
+            left join requisition_items ri on ri.requisition_id = r.id
+            where r.status = 'pending'
+            group by r.id, u.full_name
+            order by case r.priority when 'urgent' then 0 else 1 end, r.created_at asc
+            limit 6
+            "#,
+        )
+        .fetch_all(&state.db)
+        .await?
+        .into_iter()
+        .map(|r| PendingRequisition {
+            id: r.id.to_string(),
+            number: r.number,
+            requested_by: r.requested_by,
+            created_at: r.created_at,
+            priority: r.priority,
+            notes: r.notes,
+            items: r.items,
+        })
+        .collect()
+    } else {
+        Vec::new()
+    };
+
     let recent_orders = recent
         .into_iter()
         .map(|r| RecentOrder {
@@ -175,6 +242,8 @@ pub async fn index(
         kitchen_pending: kpis.kitchen_pending,
         recent_orders,
         low_stock_items,
+        requisitions,
+        can_approve_requisitions,
         today: crate::format::today_label(),
     })?
     .into_response())

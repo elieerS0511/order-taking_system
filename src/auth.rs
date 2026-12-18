@@ -257,6 +257,8 @@ struct LoginTemplate {
     email: String,
     error: String,
     notice: String,
+    accent_color: String,
+    accent_foreground: &'static str,
 }
 
 use askama::Template;
@@ -269,6 +271,8 @@ pub async fn login_page(State(state): State<AppState>, uri: axum::http::Uri) -> 
         email: String::new(),
         error: flash.error,
         notice: flash.ok,
+        accent_color: settings.accent_color.clone(),
+        accent_foreground: crate::state::accent_foreground(&settings.accent_color),
     }
     .render()
     .unwrap_or_default();
@@ -313,6 +317,8 @@ pub async fn login_submit(
             email: email.to_string(),
             error: message.to_string(),
             notice: String::new(),
+            accent_color: settings.accent_color.clone(),
+            accent_foreground: crate::state::accent_foreground(&settings.accent_color),
         }
         .render()
         .unwrap_or_default();

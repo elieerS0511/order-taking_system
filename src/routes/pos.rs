@@ -89,6 +89,17 @@ fn wants_modal(query: &ModalQuery, headers: &HeaderMap) -> bool {
     query.modal.as_deref() == Some("1") || is_hx(headers)
 }
 
+pub fn document_label(document_type: &str, document: &str) -> String {
+    let document = document.trim();
+    if document.is_empty() {
+        return String::new();
+    }
+    match document_type {
+        "V" | "E" | "J" => format!("{document_type}-{document}"),
+        _ => document.to_string(),
+    }
+}
+
 async fn board_rows(db: &sqlx::PgPool) -> sqlx::Result<Vec<BoardRow>> {
     sqlx::query_as(
         r#"
@@ -412,6 +423,7 @@ struct WizardTemplate {
     first_name: String,
     last_name: String,
     document: String,
+    document_type: String,
     guests: i32,
     notes: String,
     categories: Vec<CategoryOption>,
@@ -542,6 +554,7 @@ struct WizardModalTemplate {
     first_name: String,
     last_name: String,
     document: String,
+    document_type: String,
     guests: i32,
     notes: String,
     catalog_json: String,
@@ -603,6 +616,7 @@ pub async fn wizard_new(
             first_name: String::new(),
             last_name: String::new(),
             document: String::new(),
+            document_type: String::new(),
             guests: 2,
             notes: String::new(),
             catalog_json: catalog_json(&products),
@@ -623,6 +637,7 @@ pub async fn wizard_new(
         first_name: String::new(),
         last_name: String::new(),
         document: String::new(),
+        document_type: String::new(),
         guests: 2,
         notes: String::new(),
         categories,
@@ -643,6 +658,8 @@ pub struct CreateOrderForm {
     pub last_name: String,
     #[serde(default)]
     pub document: String,
+    #[serde(default)]
+    pub document_type: String,
     #[serde(default)]
     pub guests: String,
     #[serde(default)]
@@ -678,6 +695,7 @@ pub async fn create_order(
             first_name: form.first_name,
             last_name: form.last_name,
             document: form.document,
+            document_type: form.document_type,
             guests,
             notes: form.notes,
             items,
@@ -716,6 +734,7 @@ pub async fn order_edit(
         first_name: String,
         last_name: String,
         document: String,
+        document_type: String,
         guests: i32,
         notes: String,
         status: String,
@@ -727,7 +746,8 @@ pub async fn order_edit(
         select o.number, o.table_id, t.number as table_number,
                coalesce(t.label,'') as table_label,
                o.customer_first_name as first_name, o.customer_last_name as last_name,
-               coalesce(o.customer_document,'') as document, o.guests,
+               coalesce(o.customer_document,'') as document,
+               coalesce(o.customer_document_type,'') as document_type, o.guests,
                coalesce(o.notes,'') as notes, o.status, o.version
         from orders o join dining_tables t on t.id = o.table_id
         where o.id = $1
@@ -798,6 +818,7 @@ pub async fn order_edit(
             first_name: order.first_name.clone(),
             last_name: order.last_name.clone(),
             document: order.document.clone(),
+            document_type: order.document_type.clone(),
             guests: order.guests,
             notes: order.notes.clone(),
             catalog_json: catalog_json(&products),
@@ -818,6 +839,7 @@ pub async fn order_edit(
         first_name: order.first_name,
         last_name: order.last_name,
         document: order.document,
+        document_type: order.document_type,
         guests: order.guests,
         notes: order.notes,
         categories,
@@ -1009,6 +1031,7 @@ struct OrderDb {
     first_name: String,
     last_name: String,
     document: String,
+    document_type: String,
     guests: i32,
     notes: String,
     status: String,
@@ -1052,7 +1075,8 @@ async fn load_order(db: &sqlx::PgPool, id: Uuid) -> AppResult<(OrderDb, Vec<Item
         r#"
         select o.id, o.number, t.number as table_number, coalesce(t.label,'') as table_label,
                o.customer_first_name as first_name, o.customer_last_name as last_name,
-               coalesce(o.customer_document,'') as document, o.guests,
+               coalesce(o.customer_document,'') as document,
+               coalesce(o.customer_document_type,'') as document_type, o.guests,
                coalesce(o.notes,'') as notes, o.status, o.total,
                to_char(o.created_at, 'DD/MM/YYYY HH24:MI') as created_at,
                coalesce(u.full_name, '—') as created_by,
@@ -1173,7 +1197,7 @@ pub async fn order_detail(
             order.table_label
         },
         customer: format!("{} {}", order.first_name, order.last_name),
-        document: order.document,
+        document: document_label(&order.document_type, &order.document),
         guests: order.guests,
         notes: order.notes,
         status: order.status.clone(),
@@ -1243,7 +1267,6 @@ struct PrecuentaTemplate {
     table_label: String,
     customer: String,
     document: String,
-    guests: i32,
     notes: String,
     created_at: String,
     cashier: String,
@@ -1313,8 +1336,7 @@ pub async fn precuenta(
             order.table_label
         },
         customer: format!("{} {}", order.first_name, order.last_name),
-        document: order.document,
-        guests: order.guests,
+        document: document_label(&order.document_type, &order.document),
         notes: order.notes,
         created_at: order.created_at,
         cashier: user.full_name.clone(),
@@ -1327,4 +1349,17 @@ pub async fn precuenta(
         payment_time: payment.as_ref().map(|p| p.2.clone()).unwrap_or_default(),
         is_modified: order.is_modified,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::document_label;
+
+    #[test]
+    fn document_label_includes_known_type_and_preserves_legacy_values() {
+        assert_eq!(document_label("V", "12345678"), "V-12345678");
+        assert_eq!(document_label("J", "  12345678  "), "J-12345678");
+        assert_eq!(document_label("", "V-12345678"), "V-12345678");
+        assert_eq!(document_label("E", ""), "");
+    }
 }
