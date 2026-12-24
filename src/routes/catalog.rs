@@ -60,7 +60,6 @@ struct ProductCard {
 struct CategoryOption {
     id: String,
     name: String,
-    kind: String,
     count: i64,
 }
 
@@ -180,10 +179,9 @@ pub async fn index(
         products,
         categories: cats
             .into_iter()
-            .map(|(id, name, kind, count)| CategoryOption {
+            .map(|(id, name, _kind, count)| CategoryOption {
                 id: id.to_string(),
                 name,
-                kind,
                 count,
             })
             .collect(),
@@ -227,7 +225,6 @@ struct ProductFormTemplate {
 }
 
 pub struct MovementRow {
-    pub id: String,
     pub product: String,
     pub kind: String,
     pub quantity: String,
@@ -238,7 +235,6 @@ pub struct MovementRow {
 
 #[derive(sqlx::FromRow)]
 struct MovementDb {
-    id: Uuid,
     product: String,
     movement_type: String,
     quantity: Decimal,
@@ -257,10 +253,9 @@ async fn load_categories(db: &sqlx::PgPool) -> sqlx::Result<Vec<CategoryOption>>
     .await?;
     Ok(rows
         .into_iter()
-        .map(|(id, name, kind, count)| CategoryOption {
+        .map(|(id, name, _kind, count)| CategoryOption {
             id: id.to_string(),
             name,
-            kind,
             count,
         })
         .collect())
@@ -577,7 +572,7 @@ pub async fn product_edit(
     };
 
     let movements: Vec<MovementDb> = sqlx::query_as(
-        "select m.id, p.name as product, m.movement_type, m.quantity,
+        "select p.name as product, m.movement_type, m.quantity,
                 coalesce(m.note,'') as note, coalesce(u.full_name,'—') as user_name,
                 to_char(m.created_at, 'DD/MM/YYYY HH24:MI') as time
          from stock_movements m
@@ -611,7 +606,6 @@ pub async fn product_edit(
         recent_movements: movements
             .into_iter()
             .map(|m| MovementRow {
-                id: m.id.to_string(),
                 product: m.product,
                 kind: movement_label(&m.movement_type).to_string(),
                 quantity: qty(m.quantity),
@@ -713,7 +707,6 @@ struct RecipeTemplate {
     cost: String,
     margin: String,
     currency: String,
-    is_prepared: bool,
     finished_stock: String,
     can_produce: bool,
 }
@@ -849,7 +842,6 @@ pub async fn recipe_page(
         cost: money(cost),
         margin: money(margin),
         currency: settings.currency_symbol,
-        is_prepared: true,
         finished_stock: qty(product.stock_quantity),
         can_produce,
     })
@@ -1120,7 +1112,6 @@ struct CategoryAdmin {
     id: String,
     name: String,
     kind: String,
-    kind_label: String,
     sort_order: i32,
     active: bool,
     count: i64,
@@ -1151,14 +1142,6 @@ pub async fn categories_page(
                 |(id, name, kind, sort_order, active, count)| CategoryAdmin {
                     id: id.to_string(),
                     name,
-                    kind_label: match kind.as_str() {
-                        "drink" => "Bebidas",
-                        "dessert" => "Postres",
-                        "ingredient" => "Ingredientes",
-                        "other" => "Otros",
-                        _ => "Comidas",
-                    }
-                    .into(),
                     kind,
                     sort_order,
                     active,
@@ -1309,7 +1292,7 @@ pub async fn movements_page(
     let product_id: Option<Uuid> = product_filter.parse().ok();
 
     let rows: Vec<MovementDb> = sqlx::query_as(
-        "select m.id, p.name as product, m.movement_type, m.quantity,
+        "select p.name as product, m.movement_type, m.quantity,
                 coalesce(m.note,'') as note, coalesce(u.full_name,'—') as user_name,
                 to_char(m.created_at, 'DD/MM/YYYY HH24:MI') as time
          from stock_movements m
@@ -1332,7 +1315,6 @@ pub async fn movements_page(
         movements: rows
             .into_iter()
             .map(|m| MovementRow {
-                id: m.id.to_string(),
                 product: m.product,
                 kind: movement_label(&m.movement_type).to_string(),
                 quantity: qty(m.quantity),

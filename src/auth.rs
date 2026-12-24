@@ -1,6 +1,5 @@
 use axum::{
     Form,
-    body::Body,
     extract::{FromRequestParts, State},
     http::{HeaderMap, HeaderValue, StatusCode, header, request::Parts},
     response::{Html, IntoResponse, Redirect, Response},
@@ -24,7 +23,6 @@ pub const SESSION_COOKIE: &str = "comandera_session";
 pub struct AuthUser {
     pub id: Uuid,
     pub full_name: String,
-    pub email: String,
     pub role: Role,
     pub permissions: Permissions,
     pub csrf: String,
@@ -118,7 +116,6 @@ impl AuthUser {
 struct SessionRow {
     id: Uuid,
     full_name: String,
-    email: String,
     role: String,
     permissions: sqlx::types::Json<Permissions>,
     csrf_token: String,
@@ -137,7 +134,7 @@ impl FromRequestParts<AppState> for AuthUser {
 
         let row: Option<SessionRow> = sqlx::query_as(
             r#"
-            select u.id, u.full_name, u.email, u.role, u.permissions,
+            select u.id, u.full_name, u.role, u.permissions,
                    s.csrf_token, s.token_hash
             from sessions s
             join users u on u.id = s.user_id
@@ -154,7 +151,6 @@ impl FromRequestParts<AppState> for AuthUser {
         Ok(AuthUser {
             id: row.id,
             full_name: row.full_name,
-            email: row.email,
             role,
             permissions: row.permissions.0,
             csrf: row.csrf_token,
@@ -392,21 +388,6 @@ pub async fn logout(
     response
 }
 
-// Pequeño helper para respuestas vacías usadas por HTMX.
-pub fn empty() -> Response {
-    Body::empty().into_response()
-}
-
-#[allow(dead_code)]
-pub fn no_content() -> Response {
-    StatusCode::NO_CONTENT.into_response()
-}
-
-#[allow(dead_code)]
-pub fn see_other(path: &str) -> Response {
-    Redirect::to(path).into_response()
-}
-
 #[cfg(test)]
 mod tests {
     use super::AuthUser;
@@ -417,7 +398,6 @@ mod tests {
         AuthUser {
             id: Uuid::nil(),
             full_name: "Test".into(),
-            email: "test@example.com".into(),
             role,
             permissions,
             csrf: String::new(),

@@ -37,7 +37,6 @@ fn method_label(method: &str) -> &'static str {
 struct CashTemplate {
     base: PageBase,
     has_session: bool,
-    session_id: String,
     opened_at: String,
     opened_by: String,
     opening_amount: String,
@@ -45,7 +44,6 @@ struct CashTemplate {
     card_sales: String,
     transfer_sales: String,
     mobile_sales: String,
-    other_sales: String,
     total_sales: String,
     payment_count: i64,
     expected_cash: String,
@@ -60,7 +58,6 @@ struct PaymentRow {
     table_number: i32,
     customer: String,
     amount: String,
-    method: String,
     method_label: String,
     reference: String,
     cashier: String,
@@ -113,7 +110,6 @@ fn map_payment(p: PaymentDb) -> PaymentRow {
         customer: p.customer,
         amount: money(p.amount),
         method_label: method_label(&p.method).to_string(),
-        method: p.method,
         reference: p.reference,
         cashier: p.cashier,
         time: p.time,
@@ -135,7 +131,6 @@ pub async fn cash_page(
         return render(CashTemplate {
             base,
             has_session: false,
-            session_id: String::new(),
             opened_at: String::new(),
             opened_by: String::new(),
             opening_amount: money(Decimal::ZERO),
@@ -143,7 +138,6 @@ pub async fn cash_page(
             card_sales: money(Decimal::ZERO),
             transfer_sales: money(Decimal::ZERO),
             mobile_sales: money(Decimal::ZERO),
-            other_sales: money(Decimal::ZERO),
             total_sales: money(Decimal::ZERO),
             payment_count: 0,
             expected_cash: money(Decimal::ZERO),
@@ -159,7 +153,6 @@ pub async fn cash_page(
     render(CashTemplate {
         base,
         has_session: true,
-        session_id: session.id.to_string(),
         opened_at: summary.opened_at,
         opened_by: summary.opened_by.unwrap_or_else(|| "—".into()),
         opening_amount: money(summary.opening_amount),
@@ -167,7 +160,6 @@ pub async fn cash_page(
         card_sales: money(summary.card_sales),
         transfer_sales: money(summary.transfer_sales),
         mobile_sales: money(summary.mobile_sales),
-        other_sales: money(summary.other_sales),
         total_sales: money(summary.total_sales),
         payment_count: summary.payment_count,
         expected_cash: money(expected),
@@ -603,7 +595,6 @@ struct CashHistoryTemplate {
 }
 
 struct SessionRow {
-    id: String,
     opened_at: String,
     closed_at: String,
     opened_by: String,
@@ -627,7 +618,6 @@ pub async fn cash_history(
 
     #[derive(sqlx::FromRow)]
     struct Row {
-        id: Uuid,
         opened_at: String,
         closed_at: String,
         opened_by: String,
@@ -664,7 +654,6 @@ pub async fn cash_history(
         sessions: rows
             .into_iter()
             .map(|r| SessionRow {
-                id: r.id.to_string(),
                 opened_at: r.opened_at,
                 closed_at: r.closed_at,
                 opened_by: r.opened_by,
