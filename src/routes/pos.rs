@@ -40,7 +40,6 @@ struct BoardTemplate {
 
 struct TableCard {
     id: String,
-    number: i32,
     label: String,
     zone: String,
     capacity: i32,
@@ -155,7 +154,6 @@ fn build_table_cards(rows: Vec<BoardRow>) -> (Vec<TableCard>, i64, i64, i64, i64
 
         tables.push(TableCard {
             id: row.id.to_string(),
-            number: row.number,
             label: if row.label.is_empty() {
                 format!("Mesa {}", row.number)
             } else {
@@ -426,27 +424,12 @@ struct WizardTemplate {
     document_type: String,
     guests: i32,
     notes: String,
-    categories: Vec<CategoryOption>,
     catalog_json: String,
     initial_cart_json: String,
     order_version: i32,
     currency: String,
 }
 
-struct CategoryOption {
-    id: String,
-    name: String,
-    kind: String,
-    count: i64,
-}
-
-#[derive(sqlx::FromRow)]
-struct CategoryRow {
-    id: Uuid,
-    name: String,
-    kind: String,
-    count: i64,
-}
 
 #[derive(sqlx::FromRow, serde::Serialize)]
 struct CatalogProduct {
@@ -475,16 +458,7 @@ struct CatalogJson {
     unit: String,
 }
 
-async fn load_catalog(db: &sqlx::PgPool) -> AppResult<(Vec<CategoryOption>, Vec<CatalogProduct>)> {
-    let cats: Vec<CategoryRow> = sqlx::query_as(
-        "select c.id, c.name, c.kind,
-                (select count(*) from products p
-                 where p.category_id = c.id and p.active and p.is_sellable) as count
-         from categories c where c.active order by c.sort_order, c.name",
-    )
-    .fetch_all(db)
-    .await?;
-
+async fn load_catalog(db: &sqlx::PgPool) -> AppResult<Vec<CatalogProduct>> {
     let products: Vec<CatalogProduct> = sqlx::query_as(
         r#"
         select p.id, p.name, p.price,
@@ -503,17 +477,7 @@ async fn load_catalog(db: &sqlx::PgPool) -> AppResult<(Vec<CategoryOption>, Vec<
     .fetch_all(db)
     .await?;
 
-    let categories = cats
-        .into_iter()
-        .map(|c| CategoryOption {
-            id: c.id.to_string(),
-            name: c.name,
-            kind: c.kind,
-            count: c.count,
-        })
-        .collect();
-
-    Ok((categories, products))
+    Ok(products)
 }
 
 fn catalog_json(products: &[CatalogProduct]) -> String {
@@ -602,7 +566,7 @@ pub async fn wizard_new(
         ));
     }
 
-    let (categories, products) = load_catalog(&state.db).await?;
+    let products = load_catalog(&state.db).await?;
 
     if wants_modal(&query, &headers) {
         return render(WizardModalTemplate {
@@ -640,7 +604,6 @@ pub async fn wizard_new(
         document_type: String::new(),
         guests: 2,
         notes: String::new(),
-        categories,
         catalog_json: catalog_json(&products),
         initial_cart_json: "[]".into(),
         order_version: 0,
@@ -803,7 +766,7 @@ pub async fn order_edit(
         .unwrap_or_else(|_| "[]".into())
         .replace('<', "\\u003c");
 
-    let (categories, products) = load_catalog(&state.db).await?;
+    let products = load_catalog(&state.db).await?;
     let table_label = if order.table_label.is_empty() { format!("Mesa {}", order.table_number) } else { order.table_label.clone() };
 
     if wants_modal(&query, &headers) {
@@ -842,7 +805,6 @@ pub async fn order_edit(
         document_type: order.document_type,
         guests: order.guests,
         notes: order.notes,
-        categories,
         catalog_json: catalog_json(&products),
         initial_cart_json: initial_json,
         order_version: order.version,
@@ -965,7 +927,6 @@ struct OrderTemplate {
 struct OrderHeader {
     id: String,
     number: i64,
-    table_number: i32,
     table_label: String,
     customer: String,
     document: String,
@@ -984,7 +945,6 @@ struct OrderHeader {
 }
 
 struct DetailItem {
-    id: String,
     name: String,
     quantity: String,
     unit_price: String,
@@ -1000,7 +960,6 @@ struct ModRow {
     kind: String,
     item_name: String,
     quantity: String,
-    note: String,
     user: String,
     time: String,
 }
@@ -1048,7 +1007,6 @@ struct OrderDb {
 
 #[derive(sqlx::FromRow)]
 struct ItemDb {
-    id: Uuid,
     name: String,
     quantity: Decimal,
     unit_price: Decimal,
@@ -1065,7 +1023,6 @@ struct ModDb {
     change_type: String,
     item_name: String,
     quantity: Option<Decimal>,
-    note: String,
     user_name: String,
     time: String,
 }
@@ -1099,7 +1056,7 @@ async fn load_order(db: &sqlx::PgPool, id: Uuid) -> AppResult<(OrderDb, Vec<Item
     };
 
     let items: Vec<ItemDb> = sqlx::query_as(
-        "select id, product_name as name, quantity, unit_price, line_total,
+        "select product_name as name, quantity, unit_price, line_total,
                 coalesce(notes,'') as notes, status, created_version,
                 coalesce(to_char(ready_at, 'HH24:MI'), '') as ready_at
          from order_items where order_id = $1 order by created_at",
@@ -1110,7 +1067,7 @@ async fn load_order(db: &sqlx::PgPool, id: Uuid) -> AppResult<(OrderDb, Vec<Item
 
     let mods: Vec<ModDb> = sqlx::query_as(
         "select m.version, m.change_type, m.item_name, m.quantity,
-                coalesce(m.note,'') as note, coalesce(u.full_name,'—') as user_name,
+                coalesce(u.full_name,'—') as user_name,
                 to_char(m.created_at, 'DD/MM/YYYY HH24:MI') as time
          from order_modifications m
          left join users u on u.id = m.created_by
@@ -1162,7 +1119,6 @@ pub async fn order_detail(
     let items: Vec<DetailItem> = items
         .into_iter()
         .map(|i| DetailItem {
-            id: i.id.to_string(),
             name: i.name,
             quantity: qty(i.quantity),
             unit_price: money(i.unit_price),
@@ -1181,7 +1137,6 @@ pub async fn order_detail(
             kind: m.change_type,
             item_name: m.item_name,
             quantity: m.quantity.map(qty).unwrap_or_default(),
-            note: m.note,
             user: m.user_name,
             time: m.time,
         })
@@ -1190,7 +1145,6 @@ pub async fn order_detail(
     let order_header = OrderHeader {
         id: order.id.to_string(),
         number: order.number,
-        table_number: order.table_number,
         table_label: if order.table_label.is_empty() {
             format!("Mesa {}", order.table_number)
         } else {
@@ -1263,7 +1217,6 @@ struct PrecuentaTemplate {
     currency: String,
     order_id: String,
     order_number: i64,
-    table_number: i32,
     table_label: String,
     customer: String,
     document: String,
@@ -1272,7 +1225,6 @@ struct PrecuentaTemplate {
     cashier: String,
     items: Vec<DetailItem>,
     total: String,
-    status: String,
     is_paid: bool,
     payment_method: String,
     payment_reference: String,
@@ -1311,7 +1263,6 @@ pub async fn precuenta(
         .into_iter()
         .filter(|i| i.status != "cancelled")
         .map(|i| DetailItem {
-            id: i.id.to_string(),
             name: i.name,
             quantity: qty(i.quantity),
             unit_price: money(i.unit_price),
@@ -1329,7 +1280,6 @@ pub async fn precuenta(
         currency: settings.currency_symbol,
         order_id: order.id.to_string(),
         order_number: order.number,
-        table_number: order.table_number,
         table_label: if order.table_label.is_empty() {
             format!("Mesa {}", order.table_number)
         } else {
@@ -1342,7 +1292,6 @@ pub async fn precuenta(
         cashier: user.full_name.clone(),
         items,
         total: money(order.total),
-        status: order.status.clone(),
         is_paid: order.status == "paid",
         payment_method: payment.as_ref().map(|p| p.0.clone()).unwrap_or_default(),
         payment_reference: payment.as_ref().map(|p| p.1.clone()).unwrap_or_default(),

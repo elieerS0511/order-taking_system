@@ -52,23 +52,6 @@ pub fn parse_decimal(input: &str) -> Result<Decimal, String> {
         .map_err(|_| format!("«{input}» no es un número válido"))
 }
 
-pub fn parse_money(input: &str) -> Result<Decimal, String> {
-    let value = parse_decimal(input)?;
-    if value < Decimal::ZERO {
-        return Err("El monto no puede ser negativo".into());
-    }
-    Ok(value.round_dp(2))
-}
-
-pub fn datetime(value: time::OffsetDateTime) -> String {
-    let format = time::macros::format_description!("[day]/[month]/[year] [hour]:[minute]");
-    value.format(&format).unwrap_or_else(|_| "—".into())
-}
-
-pub fn time_only(value: time::OffsetDateTime) -> String {
-    let format = time::macros::format_description!("[hour]:[minute]");
-    value.format(&format).unwrap_or_else(|_| "—".into())
-}
 
 pub fn today_label() -> String {
     let today = time::OffsetDateTime::now_utc() - time::Duration::hours(4);

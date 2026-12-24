@@ -23,13 +23,12 @@ pub async fn apply_order_line(
 ) -> AppResult<()> {
     #[derive(sqlx::FromRow)]
     struct ProductInfo {
-        name: String,
         product_type: String,
         track_stock: bool,
     }
 
     let product: Option<ProductInfo> =
-        sqlx::query_as("select name, product_type, track_stock from products where id = $1")
+        sqlx::query_as("select product_type, track_stock from products where id = $1")
             .bind(product_id)
             .fetch_optional(&mut **tx)
             .await?;

@@ -1,5 +1,4 @@
 use rust_decimal::Decimal;
-use serde::Deserialize;
 use serde_json::json;
 use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
@@ -14,20 +13,13 @@ use crate::{
 #[derive(sqlx::FromRow)]
 pub struct OpenSession {
     pub id: Uuid,
-    pub opened_at: String,
-    pub opening_amount: Decimal,
-    pub opened_by: Option<String>,
 }
 
 pub async fn current_session(db: &sqlx::PgPool) -> sqlx::Result<Option<OpenSession>> {
     sqlx::query_as(
         r#"
-        select c.id,
-               to_char(c.opened_at, 'DD/MM/YYYY HH24:MI') as opened_at,
-               c.opening_amount,
-               u.full_name as opened_by
+        select c.id
         from cash_sessions c
-        left join users u on u.id = c.opened_by
         where c.status = 'open'
         "#,
     )
@@ -79,7 +71,6 @@ pub async fn open_session(
 
 #[derive(sqlx::FromRow)]
 pub struct SessionSummary {
-    pub id: Uuid,
     pub opened_at: String,
     pub opened_by: Option<String>,
     pub opening_amount: Decimal,
@@ -87,7 +78,6 @@ pub struct SessionSummary {
     pub card_sales: Decimal,
     pub transfer_sales: Decimal,
     pub mobile_sales: Decimal,
-    pub other_sales: Decimal,
     pub total_sales: Decimal,
     pub payment_count: i64,
 }
@@ -294,24 +284,6 @@ pub async fn pay_order(
     Ok(())
 }
 
-pub async fn payment_methods() -> Vec<(&'static str, &'static str)> {
-    vec![
-        ("cash", "Efectivo"),
-        ("card", "Tarjeta"),
-        ("transfer", "Transferencia"),
-        ("mobile_payment", "Pago móvil"),
-        ("other", "Otro"),
-    ]
-}
-
-#[derive(Deserialize)]
-pub struct PayForm {
-    #[serde(default)]
-    pub csrf: String,
-    pub method: String,
-    #[serde(default)]
-    pub reference: String,
-}
 
 #[allow(dead_code)]
 pub async fn expire_open_session(tx: &mut Transaction<'_, Postgres>, id: Uuid) -> sqlx::Result<()> {

@@ -59,14 +59,12 @@ struct ReqRow {
 }
 
 struct PurchaseRow {
-    id: String,
     number: i64,
     supplier: String,
     invoice_ref: String,
     total: String,
     received_at: String,
     received_by: String,
-    items_count: i64,
 }
 
 pub async fn index(
@@ -97,14 +95,13 @@ pub async fn index(
     .fetch_all(&state.db)
     .await?;
 
-    let purchases: Vec<(Uuid, i64, String, String, Decimal, String, String, i64)> = if can_approve {
+    let purchases: Vec<(i64, String, String, Decimal, String, String)> = if can_approve {
         sqlx::query_as(
             r#"
-        select p.id, p.number, coalesce(s.name,'Sin proveedor') as supplier,
+        select p.number, coalesce(s.name,'Sin proveedor') as supplier,
                coalesce(p.invoice_ref,'') as invoice_ref, p.total,
                coalesce(to_char(p.received_at, 'DD/MM/YYYY HH24:MI'), '') as received_at,
-               coalesce(u.full_name,'—') as received_by,
-               (select count(*) from purchase_items i where i.purchase_id = p.id) as items_count
+               coalesce(u.full_name,'—') as received_by
         from purchases p
         left join suppliers s on s.id = p.supplier_id
         left join users u on u.id = p.received_by
@@ -142,25 +139,14 @@ pub async fn index(
         purchases: purchases
             .into_iter()
             .map(
-                |(
-                    id,
-                    number,
-                    supplier,
-                    invoice_ref,
-                    total,
-                    received_at,
-                    received_by,
-                    items_count,
-                )| {
+                |(number, supplier, invoice_ref, total, received_at, received_by)| {
                     PurchaseRow {
-                        id: id.to_string(),
                         number,
                         supplier,
                         invoice_ref,
                         total: money(total),
                         received_at,
                         received_by,
-                        items_count,
                     }
                 },
             )
@@ -555,7 +541,6 @@ struct PurchaseLine {
     stock: String,
     quantity: String,
     unit_cost: String,
-    cost_display: String,
 }
 
 pub async fn purchase_new(
@@ -630,7 +615,6 @@ pub async fn purchase_new(
                 name,
                 unit,
                 stock: qty(stock),
-                cost_display: money(unit_cost),
                 unit_cost: format!("{unit_cost:.4}"),
             })
             .collect(),
@@ -796,7 +780,6 @@ struct SupplierRow {
     contact_name: String,
     phone: String,
     email: String,
-    notes: String,
     active: bool,
 }
 
@@ -809,9 +792,9 @@ pub async fn suppliers_page(
     let settings = state.settings_snapshot().await;
     let base = base(&user, &settings, "compras", &uri);
 
-    let rows: Vec<(Uuid, String, String, String, String, String, bool)> = sqlx::query_as(
+    let rows: Vec<(Uuid, String, String, String, String, bool)> = sqlx::query_as(
         "select id, name, coalesce(contact_name,''), coalesce(phone,''),
-                coalesce(email,''), coalesce(notes,''), active
+                coalesce(email,''), active
          from suppliers order by active desc, name",
     )
     .fetch_all(&state.db)
@@ -822,13 +805,12 @@ pub async fn suppliers_page(
         suppliers: rows
             .into_iter()
             .map(
-                |(id, name, contact_name, phone, email, notes, active)| SupplierRow {
+                |(id, name, contact_name, phone, email, active)| SupplierRow {
                     id: id.to_string(),
                     name,
                     contact_name,
                     phone,
                     email,
-                    notes,
                     active,
                 },
             )

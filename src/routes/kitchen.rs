@@ -57,8 +57,6 @@ struct KitchenTemplate {
 struct KitchenFragment {
     tickets: Vec<Ticket>,
     can_mark: bool,
-    pending_orders: i64,
-    pending_items: i64,
     csrf: String,
 }
 
@@ -80,7 +78,6 @@ struct TicketItemRow {
     quantity: Decimal,
     notes: String,
     status: String,
-    created_version: i32,
     cancelled_version: Option<i32>,
     ready_at: String,
 }
@@ -230,13 +227,11 @@ pub async fn board_fragment(
 ) -> AppResult<Html<String>> {
     user.require(user.can_view_kitchen())?;
     let tickets = load_tickets(&state.db).await?;
-    let (pending_orders, pending_items) = counts(&tickets);
+    let (_pending_orders, _pending_items) = counts(&tickets);
 
     render(KitchenFragment {
         tickets,
         can_mark: can_mark(&user),
-        pending_orders,
-        pending_items,
         csrf: user.csrf.clone(),
     })
 }
